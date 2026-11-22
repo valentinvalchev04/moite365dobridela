@@ -4,9 +4,9 @@
 // оригиналът в сайта още е същият (ако текстът в кода бъде сменен, старата промяна не се налага насила).
 (function () {
   const SECTIONS = [
-    ['top', 'Главна'], ['kniga', 'За книгата'], ['avtor', 'Авторът'], ['vatre', 'Какво има вътре'],
+    ['top', 'Главна'], ['kniga', 'За книгата'], ['avtor', 'За автора'], ['vatre', 'Съдържание'],
     ['dela', 'Истински дела'], ['otzivi', 'Отзиви'], ['galeria', 'Галерия'], ['vaprosi', 'Въпроси'],
-    ['poruchka', 'Поръчка'], ['kontakti', 'Контакти']
+    ['poruchka', 'Поръчка'], ['kontakti', 'Контакт']
   ];
   const SEL = '.tag, h2, h3, .eyebrow, p, blockquote, figcaption, summary, li, cite, .d, .perk-line, .deed-chip > div, img';
   const SKIP = 'form, #track, .live-count, .eq, .socials, .calc, .proof, .rev-ctas, .secure, h1';
