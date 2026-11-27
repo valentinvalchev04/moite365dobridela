@@ -520,6 +520,21 @@
   .field select:disabled{opacity:.5;cursor:not-allowed}
   .field select option{background:#fff;color:#17181b}
   .select-wrap[hidden]{display:none}
+  .off-combo::after{display:none}
+  .field .off-combo input{-webkit-appearance:none;appearance:none;padding-left:44px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8b731' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 15px 50%/18px}
+  .field .off-combo input::-webkit-search-cancel-button{-webkit-appearance:none}
+  .off-combo.ok input{border-color:var(--gold)}
+  .off-native{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+  .off-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;max-height:min(340px,50vh);overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;color:#26282b;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.45);margin:0;padding:6px;list-style:none}
+  .off-list[hidden]{display:none}
+  .off-list li{padding:11px 12px;border-radius:10px;cursor:pointer;font:500 .92rem/1.4 Montserrat,sans-serif}
+  .off-list li small{display:block;color:#696c71;font-size:.76rem;margin-top:1px}
+  .off-list li.act,.off-list li:hover{background:#f3eee3}
+  .off-list li.empty{cursor:default;color:#696c71;font-weight:500}
+  .off-list li.empty:hover{background:none}
+  .off-list mark{background:rgba(232,183,49,.38);color:inherit;border-radius:3px;padding:0 1px}
+  .off-list .ap{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:99px;background:#17181b;color:#e8b731;font-size:.68rem;font-weight:700;vertical-align:1px}
+  .off-list .linkbtn{color:#a87d12}
   .consent{display:flex;gap:12px;align-items:flex-start;font-size:.92rem;color:rgba(255,255,255,.82);cursor:pointer;grid-column:1/-1}
   .consent input{appearance:none;-webkit-appearance:none;width:22px;height:22px;margin:2px 0 0;border:2px solid rgba(255,255,255,.4);border-radius:6px;background:var(--ink);flex:none;cursor:pointer;display:grid;place-items:center;transition:.15s}
   .consent input:checked{background:var(--gold);border-color:var(--gold)}
@@ -1242,12 +1257,12 @@
               <datalist id="cityList"></datalist>
             </div>
             <div data-step="2" class="field">
-              <label for="officeSel">Офис на <span id="courierName">Econt</span> <span class="req">*</span></label>
-              <div class="select-wrap"><select id="officeSel" name="Офис" required disabled><option value="">Първо избери град</option></select></div>
+              <label for="offSearch">Офис на <span id="courierName">Econt</span> <span class="req">*</span></label>
+              <div class="select-wrap off-combo"><input id="offSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="offList" aria-autocomplete="list" placeholder="Търси по град, квартал или улица…"><ul class="off-list" id="offList" role="listbox" hidden></ul><select id="officeSel" name="Офис" required disabled class="off-native" tabindex="-1" aria-hidden="true"><option value="">Първо избери град</option></select></div>
               <input id="office" name="Офис" required placeholder="Име или адрес на офиса" hidden disabled>
             </div>
             <div data-step="2" class="field full">
-              <span class="hint" id="officeHint">Избери офис или автомат от списъка – или <button type="button" class="linkbtn" id="manualBtn">го напиши ръчно</button>.</span>
+              <span class="hint" id="officeHint">Търси по квартал, улица или име на офиса – или <button type="button" class="linkbtn" id="manualBtn">го напиши ръчно</button>.</span>
             </div>
             <div data-step="3" class="field full">
               <label for="qty">Брой книги</label>
@@ -1647,13 +1662,22 @@
   const cities = () => OFF[courier === 'Econt' ? 'e' : 's'];
   const findCity = v => { const k = v.trim().toLocaleUpperCase('bg'); return Object.keys(cities()).find(c => c.toLocaleUpperCase('bg') === k); };
   const setHint = html => { officeHint.innerHTML = html; const b = officeHint.querySelector('.linkbtn'); if (b) b.onclick = () => setManual(!manual); };
-  const HINT_LIST = 'Избери офис или автомат от списъка – или <button type="button" class="linkbtn">го напиши ръчно</button>.';
+  const HINT_LIST = 'Търси по квартал, улица или име на офиса – или <button type="button" class="linkbtn">го напиши ръчно</button>.';
   function setManual(on, why) {
     manual = on;
     officeSel.parentElement.hidden = on; officeSel.disabled = on || !findCity(cityIn.value);
     officeIn.hidden = !on; officeIn.disabled = !on;
     if (on) { setHint((why || 'Напиши офиса или адреса на ' + courier + '.') + ' <button type="button" class="linkbtn">Избери от списъка</button>'); }
     else { setHint(HINT_LIST); renderOffices(); }
+  }
+  // полето за търсене следи избрания офис (функция – за да може да се вика и преди търсачката)
+  function vav(c) { return (/^[вфВФ]/.test(c) ? 'във ' : 'в ') + c; }
+  function syncSearch() {
+    const s = document.getElementById('offSearch'); if (!s) return;
+    const c = findCity(cityIn.value), w = s.parentElement;
+    s.placeholder = c ? 'Търси сред ' + cities()[c].length + ' офиса и автомата ' + vav(c) + '…' : 'Търси по град, квартал или улица…';
+    if (officeSel.value) { s.value = officeSel.value; w.classList.add('ok'); }
+    else if (w.classList.contains('ok')) { s.value = ''; w.classList.remove('ok'); }
   }
   function renderCities() { cityList.innerHTML = Object.keys(cities()).map(c => `<option value="${c}">`).join(''); }
   function renderOffices() {
@@ -1662,6 +1686,7 @@
       officeSel.innerHTML = '<option value="">' + (cityIn.value.trim() ? 'Няма такъв град в списъка' : 'Първо избери град') + '</option>';
       officeSel.dataset.key = '';
       officeSel.disabled = true;
+      syncSearch();
       if (cityIn.value.trim().length > 2 && !manual) setHint('Не намираме „' + esc(cityIn.value.trim()) + '“ в списъка на ' + courier + '. Избери най-близкия град или <button type="button" class="linkbtn">напиши офиса ръчно</button>.');
       return;
     }
@@ -1680,6 +1705,7 @@
     }
     officeSel.disabled = manual;
     if (list.length === 1 && !manual) officeSel.selectedIndex = 1;
+    syncSearch();
   }
   cityIn.addEventListener('input', () => { if (!manual) renderOffices(); });
   cityIn.addEventListener('change', () => { const c = findCity(cityIn.value); if (c) cityIn.value = c; if (!manual) renderOffices(); });
@@ -1690,6 +1716,55 @@
     if (manual) setManual(true);
   }));
   renderCities(); setHint(HINT_LIST);
+
+  // ===== Търсачка за офиси: по град, квартал, улица или име (може и без избран град) =====
+  const offSearch = document.getElementById('offSearch'), offList = document.getElementById('offList'), offWrap = offSearch.parentElement;
+  const LAT = { a: 'а', b: 'б', v: 'в', w: 'в', g: 'г', d: 'д', e: 'е', z: 'з', i: 'и', j: 'й', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', r: 'р', s: 'с', t: 'т', u: 'у', f: 'ф', h: 'х', c: 'ц', y: 'ъ', q: 'я', x: 'кс' };
+  const norm = s => String(s).toLocaleLowerCase('bg').replace(/sht/g, 'щ').replace(/zh/g, 'ж').replace(/ch/g, 'ч').replace(/sh/g, 'ш').replace(/yu|iu/g, 'ю').replace(/ya|ia/g, 'я')
+    .replace(/[a-z]/g, ch => LAT[ch] || ch).replace(/[„“"'().,:;–\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const offIndex = {};
+  const allOffices = () => offIndex[courier] || (offIndex[courier] = Object.entries(cities()).flatMap(([c, list]) => list.map(o => ({ c, o, h: norm(c + ' ' + o) }))));
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hl = (text, words) => { let s = esc(text); words.filter(w => w.length > 1).forEach(w => { s = s.replace(new RegExp('(' + reEsc(w) + ')', 'giu'), '<mark>$1</mark>'); }); return s; };
+  let offRes = [], offAct = -1;
+  const offOpen = on => { offList.hidden = !on; offSearch.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+  function offShow() {
+    if (manual) return;
+    const city = findCity(cityIn.value), q = norm(offSearch.value), words = q ? q.split(' ') : [];
+    if (!city && !words.length) { offRes = []; offList.innerHTML = '<li class="empty">Напиши град, квартал или улица – напр. „Варна Левски“ или „Пловдив Тракия“.</li>'; offOpen(true); return; }
+    const pool = city ? cities()[city].map(o => ({ c: city, o, h: norm(o) })) : allOffices();
+    offRes = pool.filter(x => words.every(w => x.h.includes(w))).slice(0, 80);
+    offAct = offRes.length ? 0 : -1;
+    offList.innerHTML = offRes.length
+      ? offRes.map((x, i) => `<li role="option" data-i="${i}"${i === offAct ? ' class="act"' : ''}>${x.o.endsWith('· автомат') ? '<span class="ap">автомат</span>' : ''}${hl(x.o.replace(/\s*· автомат$/, ''), words)}${city ? '' : `<small>${esc(x.c)}</small>`}</li>`).join('')
+      : `<li class="empty">Няма офис с „${esc(offSearch.value.trim())}“${city ? ' ' + vav(esc(city)) : ''}. Опитай с друга дума или <button type="button" class="linkbtn" data-manual>го напиши ръчно</button>.</li>`;
+    offList.scrollTop = 0;
+    offOpen(true);
+  }
+  function offPick(x) {
+    if (findCity(cityIn.value) !== x.c) { cityIn.value = x.c; renderOffices(); }
+    officeSel.value = x.o; offSearch.value = x.o; offWrap.classList.add('ok'); offOpen(false);
+    officeSel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  offSearch.addEventListener('focus', offShow);
+  offSearch.addEventListener('input', () => { if (officeSel.value && offSearch.value !== officeSel.value) { officeSel.value = ''; offWrap.classList.remove('ok'); } offShow(); });
+  offSearch.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && offList.hidden) { e.preventDefault(); offShow(); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && offRes.length) {
+      e.preventDefault();
+      offAct = (offAct + (e.key === 'ArrowDown' ? 1 : -1) + offRes.length) % offRes.length;
+      [...offList.children].forEach((li, i) => li.classList.toggle('act', i === offAct));
+      offList.children[offAct].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && !offList.hidden && offRes[offAct]) { e.preventDefault(); offPick(offRes[offAct]); }
+    else if (e.key === 'Escape') offOpen(false);
+  });
+  offList.addEventListener('mousedown', e => e.preventDefault());   // фокусът остава в полето
+  offList.addEventListener('click', e => {
+    if (e.target.closest('[data-manual]')) { offOpen(false); setManual(true); return; }
+    const li = e.target.closest('li[data-i]'); if (li) offPick(offRes[+li.dataset.i]);
+  });
+  document.addEventListener('click', e => { if (!offWrap.contains(e.target)) offOpen(false); });
+  offSearch.addEventListener('blur', () => setTimeout(() => offOpen(false), 180));
 
   // ===== Калкулатор на цената =====
   // Цена за 1 книга и отстъпки по брой – промени ги тук при нужда
@@ -1798,7 +1873,7 @@
       // на телефон: ако липсва нещо от предишна стъпка – връщаме там
       const st = form.classList.contains('stepped') && bad.closest('[data-step]');
       if (st && st.dataset.step !== form.dataset.cur) { goStep(+st.dataset.step); stepErr.textContent = err.textContent; stepErr.style.display = 'block'; err.style.display = 'none'; }
-      bad.focus();
+      (bad.id === 'officeSel' ? document.getElementById('offSearch') : bad).focus();
       return;
     }
     if (form._gotcha.value) return; // спам бот
@@ -2011,7 +2086,7 @@
     const n = +form.dataset.cur;
     if (n === 1) { const p = document.getElementById('phone'); p.value = p.value.trim(); }
     const bad = stepFields(n).find(el => !el.checkValidity());
-    if (bad) { stepErr.textContent = STEP_MSGS[bad.id] || 'Моля, попълни полетата със звездичка.'; stepErr.style.display = 'block'; bad.focus(); return; }
+    if (bad) { stepErr.textContent = STEP_MSGS[bad.id] || 'Моля, попълни полетата със звездичка.'; stepErr.style.display = 'block'; (bad.id === 'officeSel' ? document.getElementById('offSearch') : bad).focus(); return; }
     goStep(n + 1);
   });
   document.getElementById('stBack').addEventListener('click', () => goStep(Math.max(1, +form.dataset.cur - 1)));
