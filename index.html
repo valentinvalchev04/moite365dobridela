@@ -279,19 +279,26 @@
   .reviews{background:var(--paper-2)}
   .rating{display:inline-flex;align-items:center;gap:12px;font:600 .9rem Montserrat,sans-serif;color:var(--muted)}
   .rating .stars{color:var(--gold);font-size:1.2rem;letter-spacing:.1em}
-  .marquee{margin:50px 0 30px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);padding:10px 0 30px}
-  .track{display:flex;align-items:center;gap:24px;width:max-content;animation:scroll 80s linear infinite}
-  .marquee:hover .track,.marquee.paused .track{animation-play-state:paused}
-  @keyframes scroll{to{transform:translateX(calc(-50% - 12px))}}
-  .review{width:360px;flex:none;background:#fff;border-radius:22px;padding:30px 28px 30px;display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.06);position:relative}
+  .marquee{--side:max(20px,calc((100vw - var(--max))/2 + 22px));margin:44px 0 10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding:0 var(--side);-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;padding:10px var(--side) 26px;cursor:grab;touch-action:pan-x pan-y}
+  .marquee::-webkit-scrollbar{display:none}
+  .marquee.drag{cursor:grabbing;scroll-snap-type:none;user-select:none}
+  .track{display:flex;align-items:stretch;gap:22px;width:max-content}
+  .rev-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin:0 0 30px}
+  .rev-nav button.arr{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:700 1.3rem/1 Montserrat,sans-serif;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.06);transition:opacity .2s,border-color .2s}
+  .rev-nav button.arr:hover{border-color:var(--gold)}
+  .rev-nav button.arr:disabled{opacity:.35;cursor:default}
+  .rev-dots{display:flex;gap:8px;align-items:center}
+  .rev-dots button{width:9px;height:9px;padding:0;border-radius:99px;border:0;background:#d9d1bf;cursor:pointer;transition:width .25s,background .25s}
+  .rev-dots button.on{width:24px;background:var(--gold)}
+  .review{width:360px;flex:none;scroll-snap-align:start;background:#fff;border-radius:22px;padding:30px 28px 30px;display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.06);position:relative}
   .rev-photo{width:104px;height:104px;border-radius:50%;padding:4px;background:linear-gradient(135deg,var(--gold),#f6dc8a);box-shadow:0 10px 24px rgba(168,125,18,.25);margin-bottom:14px}
   .rev-photo img,.rev-photo svg{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:3px solid #fff}
   .review .name{font:800 1rem Montserrat,sans-serif;color:var(--ink)}
   .review .role{margin-bottom:10px}
   .review::before{content:"“";position:absolute;top:6px;right:24px;font:700 5rem/1 "PT Serif",serif;color:var(--gold);opacity:.25}
   .review .stars{color:var(--gold);letter-spacing:.15em;font-size:1rem;margin-bottom:14px}
-  .review{height:440px}
-  .review p{margin:0;font-size:1rem;line-height:1.65;color:#3b3e42;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+  .review{min-height:440px}
+  .review p{margin:0;font-size:1.06rem;line-height:1.7;color:#2f3236;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
   .review .more{margin-top:auto;padding-top:10px;background:none;border:0;font:700 .82rem Montserrat,sans-serif;color:var(--gold-dark);cursor:pointer;visibility:hidden}
   .review .more.show{visibility:visible}
   .review .more:hover{text-decoration:underline}
@@ -687,7 +694,7 @@
   @media (prefers-reduced-motion:reduce){
     .reveal{opacity:1;transform:none;transition:none} html{scroll-behavior:auto}
     .qrow{animation:none}
-    .track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}.track [aria-hidden]{display:none}.marquee{-webkit-mask-image:none;mask-image:none}
+    .marquee{scroll-behavior:auto}
   }
 
   /* Таблет */
@@ -734,7 +741,7 @@
     .example{grid-template-columns:1fr;gap:12px;padding:26px}
     .math{padding:30px 22px}
     .eq .side b{font-size:1.8rem}
-    .review{width:290px;height:420px;padding:24px 20px}.rev-photo{width:88px;height:88px}
+    .review{width:min(84vw,330px);min-height:420px;padding:24px 20px}.rev-photo{width:80px;height:80px}.review p{font-size:1.02rem}
     .rating{flex-direction:column;gap:2px}
     .order-form{padding:26px 18px}
     .product{grid-template-columns:100px 1fr;padding:20px;align-items:start}
@@ -892,7 +899,7 @@
     .msg blockquote{font-size:.97rem;line-height:1.6}
     .grid figcaption{padding:28px 14px 12px;font-size:.8rem}
     .about .big-q{font-size:1.15rem;padding-left:16px;margin:22px 0}
-    .rev-hint{display:none}
+    .rev-hint{margin:-14px 0 22px}
     .rev-ctas{margin-top:22px}
     /* Контакти: 3 в ред, компактни */
     .contact-grid{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:26px}
@@ -1081,9 +1088,10 @@
       <div class="rating"><span class="stars">★★★★★</span>Реални думи от реални читатели</div>
     </div>
   </div>
-  <div class="marquee" id="marquee"><div class="track" id="track"></div></div>
+  <div class="marquee" id="marquee" role="region" aria-label="Отзиви от читатели" tabindex="0"><div class="track" id="track"></div></div>
   <div class="wrap">
-    <p class="rev-hint center">Задръж мишката или пръста върху отзив, за да го прочетеш спокойно.</p>
+    <div class="rev-nav"><button type="button" class="arr" id="revPrev" aria-label="Предишен отзив">‹</button><div class="rev-dots" id="revDots"></div><button type="button" class="arr" id="revNext" aria-label="Следващ отзив">›</button></div>
+    <p class="rev-hint center">Плъзни с пръст или натисни стрелките, за да прочетеш още отзиви.</p>
     <div class="center rev-ctas"><a href="#poruchka" class="btn">Започни своите 365 дни</a><button type="button" class="btn-2 dark-2" id="writeRev">✍ Напиши отзив</button></div>
   </div>
 </section>
@@ -1489,13 +1497,34 @@
   const track = document.getElementById('track');
   // Еднакви карти: дългите отзиви се съкращават, целият текст се отваря в прозорче
   const markLong = () => track.querySelectorAll('.review').forEach(c => { const p = c.querySelector('p'); c.querySelector('.more').classList.toggle('show', p.scrollHeight > p.clientHeight + 2); });
-  // Картите се повтарят, за да се движат безкрайно и да запълват широки екрани
-  const renderReviews = () => {
-    const reps = Math.max(2, Math.ceil(2600 / (reviews.length * 424))) * 2;
-    track.innerHTML = Array.from({ length: reps }, (_, i) => reviews.map(r => card(r, i > 0)).join('')).join('');
-    track.style.animationDuration = (reps / 2 * reviews.length * 11) + 's';
-    setTimeout(markLong, 100);
+  // Въртележка: плъзгане с пръст/мишка, стрелки и точки
+  const mq = document.getElementById('marquee'), dots = document.getElementById('revDots');
+  const prevB = document.getElementById('revPrev'), nextB = document.getElementById('revNext');
+  const step = () => { const c = track.querySelector('.review'); return c ? c.offsetWidth + 22 : 300; };
+  const idx = () => Math.round(mq.scrollLeft / step());
+  const paint = () => {
+    const max = mq.scrollWidth - mq.clientWidth - 4, i = mq.scrollLeft >= max ? dots.children.length - 1 : idx();
+    [...dots.children].forEach((d, k) => d.classList.toggle('on', k === Math.min(i, dots.children.length - 1)));
+    prevB.disabled = mq.scrollLeft < 4; nextB.disabled = mq.scrollLeft >= max;
   };
+  const go = i => mq.scrollTo({ left: Math.max(0, i) * step(), behavior: 'smooth' });
+  const renderReviews = () => {
+    track.innerHTML = reviews.map(r => card(r, false)).join('');
+    dots.innerHTML = reviews.map((r, k) => `<button type="button" aria-label="Отзив ${k + 1} от ${reviews.length}"></button>`).join('');
+    setTimeout(() => { markLong(); paint(); }, 100);
+  };
+  prevB.addEventListener('click', () => go(idx() - 1));
+  nextB.addEventListener('click', () => go(idx() + 1));
+  dots.addEventListener('click', e => { const d = e.target.closest('button'); if (d) go([...dots.children].indexOf(d)); });
+  mq.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+  addEventListener('resize', paint);
+  mq.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(idx() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx() - 1); } });
+  // мишка: хващаш и влачиш (на телефон плъзгането е естествено)
+  let dragX = null, dragL = 0, moved = false;
+  mq.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; dragX = e.clientX; dragL = mq.scrollLeft; moved = false; });
+  addEventListener('pointermove', e => { if (dragX === null) return; const dx = e.clientX - dragX; if (Math.abs(dx) > 5) { moved = true; mq.classList.add('drag'); } if (moved) mq.scrollLeft = dragL - dx; });
+  addEventListener('pointerup', () => { if (dragX === null) return; dragX = null; if (moved) { mq.classList.remove('drag'); go(idx()); } });
+  mq.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   renderReviews();
   addEventListener('load', markLong); setTimeout(markLong, 300);
   const revModal = document.getElementById('revModal');
@@ -1604,11 +1633,6 @@
     const nb = parseInt(cmsSet('set.booksBase', BOOKS_BASE), 10) || BOOKS_BASE;
     if (nb !== booksBase) { setBooks(books - booksBase + nb); booksBase = nb; }
   }).catch(() => { });
-  // На телефон: докосване спира/пуска лентата
-
-  const mq = document.getElementById('marquee');
-  mq.addEventListener('touchstart', () => mq.classList.add('paused'), { passive: true });
-  mq.addEventListener('touchend', () => setTimeout(() => mq.classList.remove('paused'), 2500), { passive: true });
 
   // ===== Поръчка =====
   const form = document.getElementById('orderForm');
