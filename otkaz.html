@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Откажете се от договора тук | Моите 365 добри дела</title>
+<meta name="description" content="Онлайн отказ от договора за покупка на книгата-дневник „Моите 365 добри дела“ в срок от 14 дни.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://moite365dobridela.com/otkaz.html">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317181b'/%3E%3Ctext x='32' y='42' font-family='Arial,sans-serif' font-weight='900' font-size='25' fill='%23e8b731' text-anchor='middle'%3E365%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#17181b">
+<link rel="stylesheet" href="legal.css">
+<style>
+  .wf{display:grid;gap:14px;margin:20px 0}
+  .wf label{display:grid;gap:5px;font:600 .88rem Montserrat,system-ui,sans-serif}
+  .wf input,.wf textarea{font:16px/1.4 Georgia,serif;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;width:100%}
+  .wf input:focus,.wf textarea:focus{outline:none;border-color:var(--gold)}
+  .wf textarea{min-height:90px;resize:vertical}
+  .wf .opt{font-weight:400;color:var(--muted)}
+  .wf .req{color:#c0392b}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .bigbtn{font:800 .95rem Montserrat,system-ui,sans-serif;letter-spacing:.03em;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:16px 26px;cursor:pointer;width:100%}
+  .bigbtn.gold{background:var(--gold);color:var(--ink)}
+  .bigbtn:disabled{opacity:.6;cursor:wait}
+  .err{color:#c0392b;font:600 .9rem Montserrat,system-ui,sans-serif;min-height:1em;margin:0}
+  .hp{position:absolute;left:-9999px}
+  .rev{display:grid;gap:6px;font-size:.95rem}
+  .rev b{font-family:Montserrat,system-ui,sans-serif;font-size:.85rem}
+  .ok{background:#eef8ee;border:1px solid #bfe0bf;border-left:4px solid #3a9a3a;border-radius:14px;padding:18px 22px}
+  .ok h2{margin-top:0}
+  .linkbtn{background:none;border:0;color:var(--gold-dark);font:600 .9rem Montserrat,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:0}
+  @media (max-width:560px){.two{grid-template-columns:1fr}}
+  @media print{.top,.foot,.back,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a href="/" class="logo">МОИТЕ <b>365</b> ДОБРИ ДЕЛА</a><a href="/#poruchka" class="btn">Поръчай</a></div></header>
+
+<main class="wrap doc">
+  <a href="/" class="back">← Към сайта</a>
+  <h1>Откажете се от договора тук</h1>
+  <p class="upd">Право на отказ в срок от 14 дни, без да посочваш причина</p>
+
+  <!-- Стъпка 1: данни -->
+  <section id="s1">
+    <p>Попълни формата, за да се откажеш от покупката на книгата-дневник. Отказът се смята за направен в срок, ако го изпратиш преди да изтекат 14 дни от получаването на книгата. Ще получиш потвърждение на имейла си.</p>
+    <form class="wf" id="wForm" novalidate>
+      <div class="two">
+        <label>Име и фамилия <span class="req">*</span><input id="wName" required maxlength="80" autocomplete="name"></label>
+        <label>Имейл за потвърждение <span class="req">*</span><input id="wEmail" type="email" required maxlength="120" autocomplete="email" inputmode="email" autocapitalize="off"></label>
+      </div>
+      <div class="two">
+        <label>Телефон <span class="opt">(по желание)</span><input id="wPhone" type="tel" maxlength="40" autocomplete="tel" inputmode="tel"></label>
+        <label>Брой книги, от които се отказваш <span class="opt">(по желание)</span><input id="wBooks" type="number" min="1" max="99" inputmode="numeric"></label>
+      </div>
+      <label>Коя поръчка – дата на поръчката или получаването <span class="req">*</span><input id="wOrder" required maxlength="120" placeholder="Напр. поръчана на 20.11.2026, получена на 24.11.2026"></label>
+      <label>Причина <span class="opt">(по желание – не е задължително)</span><textarea id="wReason" maxlength="1000"></textarea></label>
+      <input class="hp" id="wHp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="err" id="wErr" role="alert"></p>
+      <button type="submit" class="bigbtn">Продължи към потвърждение</button>
+    </form>
+  </section>
+
+  <!-- Стъпка 2: потвърждение -->
+  <section id="s2" hidden>
+    <h2>Провери и потвърди отказа</h2>
+    <div class="card rev" id="wReview"></div>
+    <p class="err" id="wErr2" role="alert"></p>
+    <button type="button" class="bigbtn gold" id="wConfirm">Потвърждавам отказа</button>
+    <p class="noprint" style="text-align:center;margin-top:12px"><button type="button" class="linkbtn" id="wBack">← Поправи данните</button></p>
+  </section>
+
+  <!-- Готово -->
+  <section id="s3" hidden>
+    <div class="ok">
+      <h2>✓ Отказът ти е получен</h2>
+      <p id="wDone"></p>
+      <div class="rev" id="wReview2"></div>
+    </div>
+    <h3>Какво следва</h3>
+    <ol>
+      <li>Изпрати книгата до 14 дни до: <b>Арман-Онник Гаро Шакарян</b>, офис на Econt или Speedy на ул. „Стара планина“, гр. Варна, тел. 0884 733 615. Разходите за връщане са за твоя сметка.</li>
+      <li>Ще се свържем с теб за IBAN, по който да ти върнем парите. Връщаме ги до 14 дни, след като получим книгата.</li>
+    </ol>
+    <p class="noprint"><button type="button" class="linkbtn" onclick="print()">🖨 Запази или принтирай това потвърждение</button></p>
+  </section>
+
+  <h2>Важно</h2>
+  <ul>
+    <li>Правото на отказ не важи за книги с <b>лично пожелание</b>, написано по твоя поръчка, защото са персонализирани. Подробности има в <a href="obshti-usloviya.html#otkaz">Общите условия</a>.</li>
+    <li>Ако книгата има дефект, това не е отказ, а рекламация. Пиши ни на <a href="mailto:armanonnik@gmail.com">armanonnik@gmail.com</a> или на <a href="tel:+359884733615">0884 733 615</a>. Сменяме я с нова, дори да е с пожелание.</li>
+    <li>Можеш да се откажеш и с имейл или с <a href="obshti-usloviya.html#formulyar">формуляра за отказ</a>.</li>
+  </ul>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <div>© 2025 Арман-Онник Гаро Шакарян · Всички права запазени</div>
+  <div><a href="obshti-usloviya.html">Общи условия</a> · <a href="otkaz.html">Откажете се от договора тук</a> · <a href="poveritelnost.html">Поверителност</a></div>
+</div></footer>
+
+<script>
+(() => {
+  const API = '/api/data', TO = 'armanonnik@gmail.com', CC = 'vv134350@gmail.com';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let w = null;
+  const rows = x => [
+    ['Име', x.name], ['Имейл', x.email], ['Телефон', x.phone || '—'], ['Поръчка', x.order],
+    ['Брой книги', x.books || 'всички от поръчката'], ['Причина', x.reason || '—']
+  ];
+  const show = n => { ['s1', 's2', 's3'].forEach((s, i) => $(s).hidden = i !== n - 1); scrollTo(0, 0); };
+
+  $('wForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const x = { name: $('wName').value.trim(), email: $('wEmail').value.trim(), phone: $('wPhone').value.trim(),
+      order: $('wOrder').value.trim(), books: $('wBooks').value.trim(), reason: $('wReason').value.trim() };
+    const err = !x.name ? 'Моля, въведи име и фамилия.' : !/^\S+@\S+\.\S+$/.test(x.email) ? 'Моля, въведи валиден имейл.' : !x.order ? 'Моля, посочи коя е поръчката (дата на поръчка или получаване).' : '';
+    $('wErr').textContent = err; if (err) return;
+    w = x;
+    $('wReview').innerHTML = '<p style="margin:0 0 6px">Отказвам се от договора за покупка на книгата-дневник „Моите 365 добри дела“:</p>' + rows(x).map(([k, v]) => `<div><b>${k}:</b> ${esc(v)}</div>`).join('');
+    show(2);
+  });
+  $('wBack').addEventListener('click', () => show(1));
+
+  $('wConfirm').addEventListener('click', async () => {
+    const btn = $('wConfirm'); btn.disabled = true; btn.textContent = 'Изпраща се…'; $('wErr2').textContent = '';
+    let saved = null;
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'withdrawal', ...w, _gotcha: $('wHp').value }) });
+      saved = await r.json();
+    } catch { }
+    const when = new Date(saved && saved.date ? saved.date : Date.now());
+    const stamp = when.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' в ' + when.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' }) + ' ч.';
+    const no = saved && saved.id ? 'О-' + saved.id : '';
+    const lines = rows(w).map(([k, v]) => '  • ' + k + ': ' + v);
+    const mail = {
+      _subject: 'Отказ от договора' + (no ? ' ' + no : '') + ' – ' + w.name, _template: 'table', _cc: CC, _replyto: w.email, email: w.email,
+      'Тип': 'Отказ от договора (чл. 52а ЗЗП)', 'Номер на отказа': no || '—', 'Подаден на': stamp,
+      'Име': w.name, 'Имейл': w.email, 'Телефон': w.phone || '—', 'Поръчка': w.order, 'Брой книги': w.books || 'всички', 'Причина': w.reason || '—',
+      _autoresponse: ['Здравей, ' + w.name + '!', '', 'Получихме отказа ти от договора за покупка на „Моите 365 добри дела“.', '',
+        'Номер на отказа: ' + (no || '—'), 'Подаден на: ' + stamp, '', 'Съдържание на отказа:', ...lines, '',
+        'Какво следва: изпрати книгата до 14 дни до Арман-Онник Гаро Шакарян, офис на Econt или Speedy на ул. „Стара планина“, гр. Варна, тел. 0884 733 615.',
+        'Ще се свържем с теб за IBAN, по който да ти върнем парите – до 14 дни след като получим книгата.', '',
+        'Общи условия: https://moite365dobridela.com/obshti-usloviya.html', '', 'Поздрави,', 'Арман – „Моите 365 добри дела“'].join('\n')
+    };
+    let okMail = false;
+    try { const r = await fetch('https://formsubmit.co/ajax/' + TO, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(mail) }); okMail = String((await r.json()).success) === 'true'; } catch { }
+    btn.disabled = false; btn.textContent = 'Потвърждавам отказа';
+    if (!(saved && saved.ok) && !okMail) {
+      $('wErr2').innerHTML = 'Отказът не беше изпратен. Опитай отново или ни пиши на <a href="mailto:armanonnik@gmail.com">armanonnik@gmail.com</a> – и така отказът е валиден.';
+      return;
+    }
+    $('wDone').innerHTML = (no ? 'Номер на отказа: <b>' + no + '</b><br>' : '') + 'Подаден на: <b>' + esc(stamp) + '</b><br>Изпратихме потвърждение на <b>' + esc(w.email) + '</b>. Ако не го виждаш, провери папка „Спам“.';
+    $('wReview2').innerHTML = rows(w).map(([k, v]) => `<div><b>${k}:</b> ${esc(v)}</div>`).join('');
+    show(3);
+  });
+})();
+</script>
+</body>
+</html>

@@ -121,6 +121,19 @@ async function post(req, res) {
     return send(res, 200, { ok: true });
   }
 
+  // отказ от договора (чл. 52а ЗЗП) – записва се с дата и час на подаване
+  if (d.type === 'withdrawal') {
+    if (d._gotcha) return send(res, 200, { ok: true });
+    const w = {
+      id: await redis('INCR', 'withdrawals:seq'), date: new Date().toISOString(),
+      name: str(d.name, 80), email: str(d.email, 120), phone: str(d.phone, 40),
+      order: str(d.order, 120), books: str(d.books, 10), reason: str(d.reason, 1000), done: false, note: ''
+    };
+    if (!w.name || !w.email || !w.order) return send(res, 400, { ok: false, error: 'Липсват данни.' });
+    await hset('withdrawals', w.id, w);
+    return send(res, 200, { ok: true, id: w.id, date: w.date });
+  }
+
   if (d.type === 'login') {
     const user = str(d.user, 30).toLowerCase().trim();
     const ok = USERS[user] && (await userHash(user)) === sha('365dd:' + user + ':' + str(d.pass, 200));
@@ -179,6 +192,18 @@ async function post(req, res) {
     case 'reviewDelete': {
       await redis('HDEL', 'reviews', String(d.id));
       return send(res, 200, { ok: true });
+    }
+    case 'withdrawals': {
+      const list = (await hashAll('withdrawals')).map(([, w]) => w).sort((a, b) => b.id - a.id);
+      return send(res, 200, { ok: true, withdrawals: list });
+    }
+    case 'withdrawalUpdate': {
+      const w = await hget('withdrawals', d.id); if (!w) return send(res, 200, { ok: false, error: 'Няма такъв отказ.' });
+      if (d.done !== undefined) w.done = !!d.done;
+      if (d.note !== undefined) w.note = str(d.note, 2000);
+      w.changed = new Date().toISOString(); w.changedBy = by;
+      await hset('withdrawals', w.id, w);
+      return send(res, 200, { ok: true, withdrawal: w });
     }
     case 'password': {
       if ((await userHash(user)) !== sha('365dd:' + user + ':' + str(d.old, 200))) return send(res, 200, { ok: false, error: 'Старата парола не е вярна.' });

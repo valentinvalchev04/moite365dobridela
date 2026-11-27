@@ -188,6 +188,12 @@
         <div class="help">Новите отзиви от сайта чакат тук. Натисни <b>„Покажи на сайта“</b> и отзивът се появява в лентата с отзиви (до минута).</div>
         <div class="olist" id="rlist"></div>
       </section>
+      <!-- Откази от договора -->
+      <section id="wdView" hidden>
+        <h2 class="sec-title">Откази от договора</h2>
+        <div class="help">Тук идват отказите, подадени от бутона <b>„Откажете се от договора тук“</b> на сайта. Клиентът има право на отказ 14 дни от получаването на книгата. Парите се връщат до 14 дни, след като книгата пристигне обратно. Когато приключите, натиснете <b>„Приключен“</b>.</div>
+        <div class="olist" id="wlist"></div>
+      </section>
       <!-- Парола -->
       <section id="passView" hidden>
         <h2 class="sec-title">Смяна на паролата</h2>
@@ -222,7 +228,7 @@
   const eur = n => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
   const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' }); };
   let API = '', session = null, fields = [], saved = {}, draft = {}, current = '@orders';
-  let orders = [], reviews = [], STATUSES = ['Нова', 'Потвърдена', 'Изпратена', 'Платена', 'Отказана'], oFilter = 'Всички';
+  let orders = [], reviews = [], wds = [], STATUSES = ['Нова', 'Потвърдена', 'Изпратена', 'Платена', 'Отказана'], oFilter = 'Всички';
 
   // Адресът на базата се чете направо от index.html, за да е на едно място
   async function loadSite() {
@@ -264,8 +270,8 @@
     $('who').textContent = 'Здравей, ' + session.name + ' 👋';
     show(current);
     CMS.fresh(API).then(c => { saved = c || {}; draft = JSON.parse(JSON.stringify(saved)); renderSide(); if (!current.startsWith('@')) renderFields(); updateBar(); }).catch(() => { });
-    loadOrders(); loadReviews();
-    setInterval(() => { if (!document.hidden) { loadOrders(true); loadReviews(true); } }, 60000);
+    loadOrders(); loadReviews(); loadWds();
+    setInterval(() => { if (!document.hidden) { loadOrders(true); loadReviews(true); loadWds(true); } }, 60000);
   }
   const sections = () => [...new Set(fields.map(f => f.section))];
   const valueOf = f => draft[f.key] && (f.type === 'setting' || draft[f.key].o === f.value) ? draft[f.key].v : (f.type === 'setting' ? '' : f.value);
@@ -276,13 +282,14 @@
     $('side').innerHTML =
       item('@orders', '📦 Поръчки', nNew ? `<span class="badge">${nNew} нови</span>` : '') +
       item('@reviews', '⭐ Отзиви', nRev ? `<span class="badge">${nRev}</span>` : '') +
+      item('@wd', '↩ Откази', wds.some(w => !w.done) ? `<span class="badge">${wds.filter(w => !w.done).length}</span>` : '') +
       '<div class="grp">Текстове и снимки</div>' +
       sections().map(s => { const list = fields.filter(f => f.section === s); return item(s, esc(s), list.some(isChanged) ? '<span class="dot"></span>' : `<span class="cnt">${list.length}</span>`); }).join('') +
       '<div class="grp">Профил</div>' + item('@pass', '🔑 Парола');
   }
   function show(id) {
     current = id;
-    $('ordersView').hidden = id !== '@orders'; $('reviewsView').hidden = id !== '@reviews'; $('passView').hidden = id !== '@pass';
+    $('ordersView').hidden = id !== '@orders'; $('reviewsView').hidden = id !== '@reviews'; $('passView').hidden = id !== '@pass'; $('wdView').hidden = id !== '@wd';
     $('contentView').hidden = id.startsWith('@'); $('savebar').hidden = id.startsWith('@') && !changes();
     if (!id.startsWith('@')) renderFields();
     renderSide(); scrollTo(0, 0);
@@ -405,6 +412,46 @@
       if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Сигурен ли си? Натисни пак'; return; }
       const d = await post({ type: 'reviewDelete', id }); if (d.ok) { reviews = reviews.filter(x => x.id !== id); renderReviews(); renderSide(); }
     }
+  });
+
+  // ===== Откази от договора =====
+  async function loadWds(quiet) {
+    const d = await post({ type: 'withdrawals' }).catch(() => ({ ok: false }));
+    if (!d.ok) { if (!quiet) $('wlist').innerHTML = `<div class="empty"><b>Отказите не се заредиха</b>${esc(d.error || '')}</div>`; return; }
+    wds = d.withdrawals || []; renderSide();
+    if (!quiet || !document.activeElement.closest('.oc')) renderWds();
+  }
+  function renderWds() {
+    if (!wds.length) { $('wlist').innerHTML = '<div class="empty"><b>Няма откази</b>Ако клиент се откаже от поръчка през сайта, ще го видите тук и ще дойде имейл.</div>'; return; }
+    $('wlist').innerHTML = wds.map(w => `<article class="oc ${w.done ? 's3' : 's0'}" data-id="${w.id}">
+      <div class="oc-h"><span class="no">О-${w.id}</span><span class="date">подаден ${when(w.date)}</span>
+        <button type="button" class="btn-2" data-a="done">${w.done ? '✓ Приключен' : 'Отбележи като приключен'}</button></div>
+      <div class="oc-b">
+        <div class="oc-name">${esc(w.name)}</div>
+        <div class="oc-grid">
+          <div><span>Имейл</span><a href="mailto:${esc(w.email)}">${esc(w.email)}</a></div>
+          <div><span>Телефон</span>${w.phone ? `<a href="tel:${esc(String(w.phone).replace(/[^\d+]/g, ''))}">${esc(w.phone)}</a>` : '—'}</div>
+          <div><span>Поръчка</span>${esc(w.order)}</div>
+          <div><span>Брой книги</span>${esc(w.books || 'всички')}</div>
+        </div>
+        ${w.reason ? `<div class="wish"><b>Причина:</b> ${esc(w.reason)}</div>` : ''}
+        <div class="oc-f"><label><span>Бележки (за нас)</span><textarea data-f="note" rows="1" placeholder="Напр. книгата пристигна, парите върнати на …">${esc(w.note)}</textarea></label></div>
+        <div class="oc-foot"><span class="state">${w.changedBy ? 'Последна промяна: ' + esc(w.changedBy) + ', ' + when(w.changed) : ''}</span></div>
+      </div></article>`).join('');
+  }
+  async function saveWd(card, patch) {
+    const st = card.querySelector('.state'); st.className = 'state'; st.innerHTML = '<span class="spin"></span> Запазва се…';
+    const d = await post({ type: 'withdrawalUpdate', id: +card.dataset.id, ...patch }).catch(() => ({ ok: false, error: 'Няма връзка.' }));
+    if (!d.ok) { st.className = 'state st-bad'; st.textContent = '✕ ' + (d.error || 'Не се запази'); return; }
+    const i = wds.findIndex(w => w.id === d.withdrawal.id); if (i >= 0) wds[i] = d.withdrawal;
+    st.className = 'state st-ok'; st.textContent = '✓ Запазено'; renderSide();
+    return d.withdrawal;
+  }
+  $('wlist').addEventListener('change', e => { const card = e.target.closest('.oc'); if (card && e.target.dataset.f === 'note') saveWd(card, { note: e.target.value }); });
+  $('wlist').addEventListener('click', async e => {
+    const b = e.target.closest('[data-a="done"]'); if (!b) return;
+    const card = b.closest('.oc'), w = wds.find(x => x.id === +card.dataset.id);
+    if (await saveWd(card, { done: !w.done })) renderWds();
   });
 
   // ===== Парола =====
