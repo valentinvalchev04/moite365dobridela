@@ -1733,10 +1733,11 @@
     const city = findCity(cityIn.value), q = norm(offSearch.value), words = q ? q.split(' ') : [];
     if (!city && !words.length) { offRes = []; offList.innerHTML = '<li class="empty">Напиши град, квартал или улица – напр. „Варна Левски“ или „Пловдив Тракия“.</li>'; offOpen(true); return; }
     const pool = city ? cities()[city].map(o => ({ c: city, o, h: norm(o) })) : allOffices();
-    offRes = pool.filter(x => words.every(w => x.h.includes(w))).slice(0, 80);
+    const found = pool.filter(x => words.every(w => x.h.includes(w)));
+    offRes = found.slice(0, 80);
     offAct = offRes.length ? 0 : -1;
     offList.innerHTML = offRes.length
-      ? offRes.map((x, i) => `<li role="option" data-i="${i}"${i === offAct ? ' class="act"' : ''}>${x.o.endsWith('· автомат') ? '<span class="ap">автомат</span>' : ''}${hl(x.o.replace(/\s*· автомат$/, ''), words)}${city ? '' : `<small>${esc(x.c)}</small>`}</li>`).join('')
+      ? offRes.map((x, i) => `<li role="option" data-i="${i}" aria-label="${esc(x.o + (city ? '' : ', ' + x.c))}"${i === offAct ? ' class="act"' : ''}>${x.o.endsWith('· автомат') ? '<span class="ap">автомат</span>' : ''}${hl(x.o.replace(/\s*· автомат$/, ''), words)}${city ? '' : `<small>${esc(x.c)}</small>`}</li>`).join('') + (found.length > offRes.length ? `<li class="empty">Показани ${offRes.length} от ${found.length}. Напиши квартал или улица, за да намериш по-бързо.</li>` : '')
       : `<li class="empty">Няма офис с „${esc(offSearch.value.trim())}“${city ? ' ' + vav(esc(city)) : ''}. Опитай с друга дума или <button type="button" class="linkbtn" data-manual>го напиши ръчно</button>.</li>`;
     offList.scrollTop = 0;
     offOpen(true);
@@ -1867,7 +1868,7 @@
     phone.value = phone.value.trim();
     if (!form.checkValidity()) {
       const bad = form.querySelector(':invalid');
-      const msgs = { phone: 'Моля, въведи валиден мобилен телефон (напр. 0888 123 456).', email: 'Моля, въведи валиден имейл.', consent: 'Моля, потвърди съгласието за данните.', officeSel: 'Моля, избери офис от списъка или го напиши ръчно.', office: 'Моля, напиши офиса на куриера.', city: 'Моля, въведи град или село.' };
+      const msgs = { phone: 'Моля, въведи валиден мобилен телефон (напр. 0888 123 456).', email: 'Моля, въведи валиден имейл.', consent: 'Моля, отметни, че приемаш Общите условия и Политиката за поверителност.', officeSel: 'Моля, избери офис от списъка или го напиши ръчно.', office: 'Моля, напиши офиса на куриера.', city: 'Моля, въведи град или село.' };
       err.textContent = bad.id.startsWith('ded') ? 'Моля, напиши пожеланието за всяка книга.' : msgs[bad.id] || 'Моля, попълни всички полета със звездичка.';
       err.style.display = 'block';
       // на телефон: ако липсва нещо от предишна стъпка – връщаме там
@@ -1928,16 +1929,22 @@
       if (FORM_ENDPOINT) {
         // поръчката отива и в Google Таблицата (ако е свързана) – там се брои и се пази като резерва
         const toSheet = sheetPost({ type: 'order', ...summary });
-        const toMail = fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(data) })
+        // имейлът (FormSubmit) понякога отговаря за 15–20 с – клиентът не чака него; keepalive = пращането продължава и ако страницата се затвори
+        const toMail = fetch(FORM_ENDPOINT, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(data) })
           .then(r => r.json()).then(j => String(j.success) === 'true', () => false);
-        const [okSheet, okMail] = await Promise.all([toSheet, toMail]);
-        if (!okSheet && !okMail) throw new Error('not sent');
+        const okSheet = await toSheet;   // записана в базата (админ панела) → готово
+        if (!okSheet) {
+          const okMail = await Promise.race([toMail, new Promise(r => setTimeout(() => r(false), 25000))]);
+          if (!okMail) throw new Error('not sent');
+        }
       } else if (ORDER_EMAIL) {
         const body = Object.entries(summary).map(([k, v]) => k + ': ' + v).join('\n');
         location.href = 'mailto:' + ORDER_EMAIL + '?subject=' + encodeURIComponent('Поръчка – Моите 365 добри дела') + '&body=' + encodeURIComponent(body);
       }
       form.style.display = 'none';
-      document.getElementById('formOk').classList.add('show');
+      const okBox = document.getElementById('formOk');
+      okBox.classList.add('show');
+      okBox.scrollIntoView({ block: 'center', behavior: 'instant' });   // „Благодарим“ да се вижда веднага
       // пакетът – веднага за изтегляне; ако не е взет – резервната оферта
       lastOrder = { ...summary, total: order.total };
       if (order.pkg) { document.getElementById('pkgLink').href = absUrl(PKG_URL); document.getElementById('pkgReady').hidden = false; }
