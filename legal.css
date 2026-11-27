@@ -31,3 +31,4 @@ th{background:var(--ink);color:#fff;font-weight:700}
 .foot .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;max-width:1160px}
 .foot a{color:#fff}
 @media (max-width:560px){body{font-size:16px}.logo{font-size:.85rem}.btn{padding:9px 14px;font-size:.72rem}}
+.foot a.fmini{color:inherit;opacity:.6;font-size:.76rem}
