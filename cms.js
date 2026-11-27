@@ -8,10 +8,10 @@
     ['dela', 'Истински дела'], ['otzivi', 'Отзиви'], ['galeria', 'Галерия'], ['vaprosi', 'Въпроси'],
     ['poruchka', 'Поръчка'], ['kontakti', 'Контакт']
   ];
-  const SEL = '.tag, h2, h3, .eyebrow, p, blockquote, figcaption, summary, li, cite, .d, .perk-line, .deed-chip > div, img';
+  const SEL = '.tag, h2, h3, .eyebrow, p, blockquote, figcaption, summary, li, cite, .d, .perk-line, .deed-chip > div, .in-card .num, .in-card q, img';
   const SKIP = 'form, #track, .live-count, .eq, .socials, .calc, .proof, .rev-ctas, .secure, h1';
   const KIND = { IMG: 'Снимка', H2: 'Заглавие', H3: 'Подзаглавие', P: 'Текст', BLOCKQUOTE: 'Цитат', FIGCAPTION: 'Надпис',
-    SUMMARY: 'Въпрос / заглавие', LI: 'Ред от списък', CITE: 'Автор на цитата', SPAN: 'Малък надпис', DIV: 'Текст' };
+    SUMMARY: 'Въпрос / заглавие', LI: 'Ред от списък', CITE: 'Автор на цитата', SPAN: 'Малък надпис', DIV: 'Текст', Q: 'Цитат в курсив (празно = скрит)' };
   const SETTINGS = [
     { key: 'set.price', label: 'Цена на книгата (както се показва)', type: 'setting' },
     { key: 'set.booksBase', label: 'Продадени книги преди сайта (броячът започва от тук)', type: 'setting' }
@@ -64,7 +64,7 @@
         if (el.tagName === 'IMG') { type = 'img'; value = el.getAttribute('src'); }
         else { type = 'text'; value = serialize(el); if (value === null || value === '') return; }
         n++;
-        out.push({ key: id + '.' + n, section: name, sectionId: id, type, label: (KIND[el.tagName] || 'Текст'), value, el });
+        out.push({ key: id + '.' + n, section: name, sectionId: id, type, label: el.classList.contains('num') ? 'Голямото число / знак' : (KIND[el.tagName] || 'Текст'), value, el });
       });
     }
     return out;
