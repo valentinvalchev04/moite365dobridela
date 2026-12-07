@@ -274,6 +274,16 @@ async function post(req, res) {
       await hset('withdrawals', w.id, w);
       return send(res, 200, { ok: true, withdrawal: w });
     }
+    case 'orderMail': {   // изпраща наново писмото за поръчка (до Арман + копие) – от записаните данни
+      const o = await hget('orders', d.id); if (!o) return send(res, 200, { ok: false, error: 'Няма такава поръчка.' });
+      const skip = new Set(['id', 'date', 'status', 'tracking', 'note', 'sum', 'mail', 'mailMs', 'mailBy', 'changed', 'changedBy', 'test']);
+      const m = { _subject: 'Нова поръчка – ' + (o['Име'] || '') + ' ' + (o['Фамилия'] || '') + ' (' + (o['Брой'] || 1) + ' бр.) – изпратено повторно', _replyto: o['Имейл'] || '',
+        'Номер на поръчката': '№ ' + o.id, 'Дата на поръчката': new Date(o.date).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' }) };
+      Object.keys(o).forEach(k => { if (!skip.has(k)) m[k] = String(o[k]); });
+      const r = await sendMail(cleanMail(m));
+      if (r.ok) { o.mail = 'ok'; o.mailMs = r.ms; o.mailBy = 'повторно от ' + by; await hset('orders', o.id, o); }
+      return send(res, 200, { ok: true, sent: r.ok, info: r.info });
+    }
     case 'mailtest': {   // проверка от админ панела: праща едно пробно писмо и казва дали е тръгнало и за колко време
       const r = await sendMail(cleanMail({ _subject: 'Проверка на имейлите от админ панела (' + by + ')', 'Съобщение': 'Това е пробно писмо от бутона „Провери имейлите“ в админ панела. Ако го виждаш – писмата за поръчки работят.', _template: 'table' }));
       return send(res, 200, { ok: true, sent: r.ok, ms: r.ms, info: r.info, serverMail: SERVER_MAIL });
