@@ -124,14 +124,9 @@
 
   $('wConfirm').addEventListener('click', async () => {
     const btn = $('wConfirm'); btn.disabled = true; btn.textContent = 'Изпраща се…'; $('wErr2').textContent = '';
-    let saved = null;
-    try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'withdrawal', ...w, _gotcha: $('wHp').value }) });
-      saved = await r.json();
-    } catch { }
-    const when = new Date(saved && saved.date ? saved.date : Date.now());
+    const when = new Date();
     const stamp = when.toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' в ' + when.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' }) + ' ч.';
-    const no = saved && saved.id ? 'О-' + saved.id : '';
+    let no = '';   // номерът идва от сървъра; той го слага и в имейла
     const lines = rows(w).map(([k, v]) => '  • ' + k + ': ' + v);
     const mail = {
       _subject: 'Отказ от договора' + (no ? ' ' + no : '') + ' – ' + w.name, _template: 'table', _cc: CC, _replyto: w.email, email: w.email,
@@ -143,8 +138,13 @@
         'Ще се свържем с теб за IBAN, по който да ти върнем парите – до 14 дни след като получим книгата.', '',
         'Общи условия: https://moite365dobridela.com/obshti-usloviya.html', '', 'Поздрави,', 'Арман – „Моите 365 добри дела“'].join('\n')
     };
-    let okMail = false;
-    try { const r = await fetch('https://formsubmit.co/ajax/' + TO, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(mail) }); okMail = String((await r.json()).success) === 'true'; } catch { }
+    // записът + имейлите (до Арман и потвърждението до клиента) тръгват от сървъра
+    let saved = null, okMail = false;
+    try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'withdrawal', ...w, _gotcha: $('wHp').value, _mail: mail }) }); saved = await r.json(); } catch { }
+    if (saved && saved.id) no = 'О-' + saved.id;
+    if (!(saved && saved.ok)) {   // резервен път: сървърът не отговори – имейлът тръгва направо от браузъра
+      try { const r = await fetch('https://formsubmit.co/ajax/' + TO, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(mail) }); okMail = String((await r.json()).success) === 'true'; } catch { }
+    }
     btn.disabled = false; btn.textContent = 'Потвърждавам отказа';
     if (!(saved && saved.ok) && !okMail) {
       $('wErr2').innerHTML = 'Отказът не беше изпратен. Опитай отново или ни пиши на <a href="mailto:armanonnik@gmail.com">armanonnik@gmail.com</a> – и така отказът е валиден.';

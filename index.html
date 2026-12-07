@@ -1553,9 +1553,16 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.rev-modal.open').forEach(m => m.classList.remove('open')); });
 
   // ===== Връзка с Google Таблицата =====
+  // записът в базата (админ панела); сървърът праща и имейла (_mail) – не зависи от браузъра на клиента
   const sheetPost = payload => SHEET_API
-    ? fetch(SHEET_API, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(() => true, () => false)
+    ? fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+        .then(r => r.ok ? r.json().then(j => j.ok !== false, () => true) : false, () => false)
     : Promise.resolve(false);
+  // резервен път: ако базата не отговори – имейлът тръгва направо от браузъра
+  const mailDirect = m => Promise.race([
+    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(m) })
+      .then(r => r.json()).then(j => String(j.success) === 'true', () => false),
+    new Promise(r => setTimeout(() => r(false), 30000))]);
 
   // ===== Нов отзив =====
   const addRevModal = document.getElementById('addRevModal'), addRevForm = document.getElementById('addRevForm');
@@ -1589,11 +1596,9 @@
     if (!document.getElementById('arConsent').checked) { arErr.textContent = 'Моля, потвърди, че отзивът може да се публикува на сайта.'; arErr.style.display = 'block'; return; }
     const btn = document.getElementById('arSubmit'); btn.disabled = true; btn.textContent = 'Изпращане...';
     const email = document.getElementById('arEmail').value.trim();
-    const toSheet = sheetPost({ type: 'review', name, stars: arRating, text, email, photo: arPhoto });
-    const toMail = fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ _subject: 'Нов отзив за одобрение – ' + name, 'Тип': 'Отзив', 'Име': name, 'Оценка': arRating + ' от 5', 'Отзив': text, 'Имейл': email || '—', 'Снимка': arPhoto ? 'Да (в админ панела)' : 'Не', _template: 'table', _cc: COPY_EMAIL }) })
-      .then(r => r.json()).then(j => String(j.success) === 'true', () => false);
-    const [okSheet, okMail] = await Promise.all([toSheet, toMail]);
+    const revMail = { _subject: 'Нов отзив за одобрение – ' + name, 'Тип': 'Отзив', 'Име': name, 'Оценка': arRating + ' от 5', 'Отзив': text, 'Имейл': email || '—', 'Снимка': arPhoto ? 'Да (в админ панела)' : 'Не', _template: 'table', _cc: COPY_EMAIL };
+    const okSheet = await sheetPost({ type: 'review', name, stars: arRating, text, email, photo: arPhoto, _mail: revMail });
+    const okMail = okSheet ? true : await mailDirect(revMail);
     btn.disabled = false; btn.textContent = 'Публикувай отзива';
     if (!okSheet && !okMail) { arErr.innerHTML = 'Отзивът не беше изпратен. Опитай отново или ни пиши на <a href="tel:+359884733615" style="color:inherit">0884 733 615</a>.'; arErr.style.display = 'block'; return; }
     addRevForm.reset(); arPhoto = ''; arRating = 5; paintStars(); document.getElementById('arPicPrev').textContent = '📷';
@@ -1934,15 +1939,9 @@
     try {
       if (FORM_ENDPOINT) {
         // поръчката отива и в Google Таблицата (ако е свързана) – там се брои и се пази като резерва
-        const toSheet = sheetPost({ type: 'order', ...summary });
-        // имейлът (FormSubmit) понякога отговаря за 15–20 с – клиентът не чака него; keepalive = пращането продължава и ако страницата се затвори
-        const toMail = fetch(FORM_ENDPOINT, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(data) })
-          .then(r => r.json()).then(j => String(j.success) === 'true', () => false);
-        const okSheet = await toSheet;   // записана в базата (админ панела) → готово
-        if (!okSheet) {
-          const okMail = await Promise.race([toMail, new Promise(r => setTimeout(() => r(false), 25000))]);
-          if (!okMail) throw new Error('not sent');
-        }
+        // записът в базата + имейлът (пращат се от сървъра; клиентът не чака бавния имейл)
+        const okSheet = await sheetPost({ type: 'order', ...summary, _mail: data });
+        if (!okSheet && !(await mailDirect(data))) throw new Error('not sent');   // базата не отговори → имейл направо от браузъра
       } else if (ORDER_EMAIL) {
         const body = Object.entries(summary).map(([k, v]) => k + ': ' + v).join('\n');
         location.href = 'mailto:' + ORDER_EMAIL + '?subject=' + encodeURIComponent('Поръчка – Моите 365 добри дела') + '&body=' + encodeURIComponent(body);

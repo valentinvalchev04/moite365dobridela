@@ -178,6 +178,8 @@
           <input id="oq" type="search" placeholder="Търси: име, телефон, град, №…">
           <button class="btn-2" id="oRefresh" type="button">↻ Обнови</button>
           <button class="btn-2" id="oCsv" type="button">⬇ Свали в Excel</button>
+          <button class="btn-2" id="mailTest" type="button" title="Праща едно пробно писмо до Арман (с копие) и показва дали е тръгнало">✉ Провери имейлите</button>
+          <span class="state" id="mailTestMsg"></span>
         </div>
         <div class="chips" id="chips"></div>
         <div class="olist" id="olist"></div>
@@ -318,6 +320,23 @@
       + k('Оборот', eur(live.reduce((s, o) => s + (+o.sum || 0), 0))) + k('Прибрани пари', eur(orders.filter(o => o.status === 'Платена').reduce((s, o) => s + (+o.sum || 0), 0)), 'good');
     $('chips').innerHTML = ['Всички', ...STATUSES].map(s => `<button type="button" class="chip ${s === oFilter ? 'on' : ''}" data-f="${s}">${s}<i>${s === 'Всички' ? orders.length : orders.filter(o => o.status === s).length}</i></button>`).join('');
   }
+  // дали имейлът за поръчката е тръгнал (пише се от сървъра)
+  const mailBadge = o => {
+    const m = o.mail;
+    const [txt, col, tip] = m === 'ok' ? ['✉ ✓', '#2e7d32', 'Имейлът е изпратен' + (o.mailMs ? ' (' + Math.round(o.mailMs / 1000) + ' с)' : '')]
+      : m === 'изпраща се' ? ['✉ …', '#a87d12', 'Имейлът още се изпраща']
+      : m && m.startsWith('грешка') ? ['✉ ✕', '#c0392b', 'Имейлът НЕ е тръгнал – ' + m]
+      : ['✉ ?', '#9a9a9a', 'Няма данни – поръчка отпреди проверката на имейлите'];
+    return `<span title="${esc(tip)}" style="font:700 .78rem Montserrat,sans-serif;color:${col};margin-left:8px;cursor:help">${txt}</span>`;
+  };
+  $('mailTest').addEventListener('click', async () => {
+    const b = $('mailTest'), m = $('mailTestMsg'); b.disabled = true; m.className = 'state'; m.innerHTML = '<span class="spin"></span> Праща се пробно писмо…';
+    const d = await post({ type: 'mailtest' }).catch(() => ({ ok: false, error: 'Няма връзка.' }));
+    b.disabled = false;
+    if (!d.ok) { m.className = 'state st-bad'; m.textContent = '✕ ' + (d.error || 'Грешка'); return; }
+    m.className = 'state ' + (d.sent ? 'st-ok' : 'st-bad');
+    m.textContent = d.sent ? `✓ Пробното писмо тръгна за ${Math.round(d.ms / 1000)} с – провери пощата (и „Спам“).` : '✕ Писмото НЕ тръгна: ' + d.info;
+  });
   const wishesOf = o => Object.keys(o).filter(k => k.startsWith('Пожелание')).map(k => `<b>${esc(k)}:</b> ${esc(o[k])}`).join('\n');
   function renderOrders() {
     renderKpis();
@@ -329,7 +348,7 @@
     $('olist').innerHTML = list.map(o => {
       const w = wishesOf(o), tel = String(o['Телефон'] || '').replace(/[^\d+]/g, '');
       return `<article class="oc s${sIdx(o.status)}" data-id="${o.id}">
-        <div class="oc-h"><span class="no">№ ${o.id}</span><span class="date">${when(o.date)}</span>
+        <div class="oc-h"><span class="no">№ ${o.id}</span><span class="date">${when(o.date)}</span>${mailBadge(o)}
           <select data-f="status" aria-label="Статус">${STATUSES.map(s => `<option${s === o.status ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="oc-b">
           <div class="oc-name">${esc(o['Име'])} ${esc(o['Фамилия'])}</div>

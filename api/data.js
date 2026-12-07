@@ -53,6 +53,38 @@ async function checkToken(token) {
 const userHash = async u => (await redis('GET', 'pass:' + u)) || USERS[u].hash;
 const sumOf = o => Number(String(o['Обща сума'] || '').replace(/[^\d,.]/g, ' ').trim().split(' ')[0].replace(',', '.')) || 0;
 
+// ---------- имейли: пращат се от сървъра (не зависят от браузъра/блокерите на клиента) ----------
+const MAIL_TO = 'armanonnik@gmail.com', MAIL_CC = 'vv134350@gmail.com', SITE = 'https://moite365dobridela.com';
+function cleanMail(m) {
+  if (!m || typeof m !== 'object') return null;
+  const out = {};
+  Object.keys(m).slice(0, 60).forEach(k => {
+    if (/^_(webhook|next|url|blacklist|captcha|cc)$/i.test(k)) return;   // получателите и пренасочванията се определят тук, не от браузъра
+    out[str(k, 80)] = str(m[k], 4000);
+  });
+  out._cc = MAIL_CC; out._captcha = 'false'; if (!out._template) out._template = 'table';
+  return out;
+}
+async function sendMail(m) {
+  const t0 = Date.now(), ac = new AbortController(), timer = setTimeout(() => ac.abort(), 45000);
+  try {
+    const r = await fetch('https://formsubmit.co/ajax/' + MAIL_TO, { method: 'POST', signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: SITE, Referer: SITE + '/' }, body: JSON.stringify(m) });
+    const txt = await r.text(); let j = {}; try { j = JSON.parse(txt); } catch { }
+    const ok = String(j.success) === 'true';
+    return { ok, ms: Date.now() - t0, info: ok ? '' : str(j.message || ('HTTP ' + r.status + ' ' + txt.replace(/\s+/g, ' ').slice(0, 140)), 220) };
+  } catch (e) { return { ok: false, ms: Date.now() - t0, info: e.name === 'AbortError' ? 'няма отговор от FormSubmit (45 с)' : str(e.message, 200) }; }
+  finally { clearTimeout(timer); }
+}
+// Vercel: работата продължава и след като отговорът е върнат на клиента (той не чака бавния имейл)
+const later = p => { try { const c = globalThis[Symbol.for('@vercel/request-context')]?.get?.(); if (c && c.waitUntil) { c.waitUntil(p); return true; } } catch { } return false; };
+async function mailAndMark(key, id, m) {
+  const r = await sendMail(m);
+  try { const rec = await hget(key, id); if (rec) { rec.mail = r.ok ? 'ok' : 'грешка: ' + r.info; rec.mailMs = r.ms; await hset(key, id, rec); } } catch { }
+  return r;
+}
+async function queueMail(key, id, m) { if (!m) return; const p = mailAndMark(key, id, m); if (!later(p)) await p; }
+
 function send(res, code, obj, cache) {
   res.statusCode = code;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -105,7 +137,9 @@ async function post(req, res) {
     o.date = new Date().toISOString();
     o.status = 'Нова'; o.tracking = ''; o.note = '';
     o.sum = sumOf(o);
+    o.mail = d._mail ? 'изпраща се' : 'няма';
     await hset('orders', o.id, o);
+    await queueMail('orders', o.id, cleanMail(d._mail));
     return send(res, 200, { ok: true, id: o.id });
   }
 
@@ -117,7 +151,9 @@ async function post(req, res) {
       photo: photo.startsWith('data:image/') ? photo : '', approved: false
     };
     if (!r.name || r.text.length < 5) return send(res, 400, { ok: false });
+    r.mail = d._mail ? 'изпраща се' : 'няма';
     await hset('reviews', r.id, r);
+    await queueMail('reviews', r.id, cleanMail(d._mail));
     return send(res, 200, { ok: true });
   }
 
@@ -130,7 +166,11 @@ async function post(req, res) {
       order: str(d.order, 120), books: str(d.books, 10), reason: str(d.reason, 1000), done: false, note: ''
     };
     if (!w.name || !w.email || !w.order) return send(res, 400, { ok: false, error: 'Липсват данни.' });
+    const wm = cleanMail(d._mail);
+    if (wm) { wm._subject = 'Отказ от договора О-' + w.id + ' – ' + w.name; wm['Номер на отказа'] = 'О-' + w.id; wm['Подаден на'] = new Date(w.date).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' }); if (wm._autoresponse) wm._autoresponse = wm._autoresponse.replace('Номер на отказа: —', 'Номер на отказа: О-' + w.id); }
+    w.mail = wm ? 'изпраща се' : 'няма';
     await hset('withdrawals', w.id, w);
+    await queueMail('withdrawals', w.id, wm);
     return send(res, 200, { ok: true, id: w.id, date: w.date });
   }
 
@@ -204,6 +244,10 @@ async function post(req, res) {
       w.changed = new Date().toISOString(); w.changedBy = by;
       await hset('withdrawals', w.id, w);
       return send(res, 200, { ok: true, withdrawal: w });
+    }
+    case 'mailtest': {   // проверка от админ панела: праща едно пробно писмо и казва дали е тръгнало и за колко време
+      const r = await sendMail(cleanMail({ _subject: 'Проверка на имейлите от админ панела (' + by + ')', 'Съобщение': 'Това е пробно писмо от бутона „Провери имейлите“ в админ панела. Ако го виждаш – писмата за поръчки работят.', _template: 'table' }));
+      return send(res, 200, { ok: true, sent: r.ok, ms: r.ms, info: r.info });
     }
     case 'password': {
       if ((await userHash(user)) !== sha('365dd:' + user + ':' + str(d.old, 200))) return send(res, 200, { ok: false, error: 'Старата парола не е вярна.' });
