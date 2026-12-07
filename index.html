@@ -1843,6 +1843,9 @@
   }));
   form.querySelectorAll('input[name="dedMode"]').forEach(r => r.addEventListener('change', renderDeds));
   renderCalc();
+  // след възстановяване на полетата от браузъра (назад/напред, презареждане) – сметката и пожеланията да отговарят на избраното
+  const resyncOrder = () => { renderCalc(); setDedication(dedOn()); };
+  addEventListener('pageshow', resyncOrder); addEventListener('load', resyncOrder);
   // ===== Примери за пожелания =====
   const wishes = [
     { who: 'За учител', icon: '📚', text: 'За г-жа Петрова – благодаря Ви, че ни научихте не само на знания, но и на доброта. Нека тази книга-дневник Ви напомня колко добро сте посяли в нас.' },
@@ -1866,6 +1869,9 @@
     err.style.display = 'none';
     const phone = document.getElementById('phone');
     phone.value = phone.value.trim();
+    // браузърът може сам да е възстановил броя или „С пожелание“ (назад, презареждане) – сверяваме сметката и полетата преди проверката
+    renderCalc();
+    if (dedOn() && !dedList.querySelector('textarea')) setDedication(true);
     if (!form.checkValidity()) {
       const bad = form.querySelector(':invalid');
       const msgs = { phone: 'Моля, въведи валиден мобилен телефон (напр. 0888 123 456).', email: 'Моля, въведи валиден имейл.', consent: 'Моля, отметни, че приемаш Общите условия и Политиката за поверителност.', officeSel: 'Моля, избери офис от списъка или го напиши ръчно.', office: 'Моля, напиши офиса на куриера.', city: 'Моля, въведи град или село.' };
