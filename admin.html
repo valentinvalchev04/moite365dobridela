@@ -332,10 +332,20 @@
   $('mailTest').addEventListener('click', async () => {
     const b = $('mailTest'), m = $('mailTestMsg'); b.disabled = true; m.className = 'state'; m.innerHTML = '<span class="spin"></span> Праща се пробно писмо…';
     const d = await post({ type: 'mailtest' }).catch(() => ({ ok: false, error: 'Няма връзка.' }));
+    if (d.ok && !d.serverMail) {   // сървърът още не праща (няма Resend) – проверяваме пътя, който ползват клиентите: FormSubmit от браузъра
+      m.innerHTML = '<span class="spin"></span> Сървърът още не праща имейли – пробвам през FormSubmit от този браузър…';
+      const t0 = Date.now(); let ok = false, info = '';
+      try { const r = await fetch('https://formsubmit.co/ajax/armanonnik@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ _subject: 'Проверка на имейлите (FormSubmit от браузъра)', 'Съобщение': 'Пробно писмо от бутона „Провери имейлите“.', _template: 'table', _cc: 'vv134350@gmail.com' }) });
+        const tx = await r.text(); try { ok = String(JSON.parse(tx).success) === 'true'; } catch { } if (!ok) info = 'HTTP ' + r.status + (/Just a moment/i.test(tx) ? ' – спряно от защитата на FormSubmit (Cloudflare)' : ''); } catch (e) { info = e.message; }
+      b.disabled = false; m.className = 'state ' + (ok ? 'st-ok' : 'st-bad');
+      m.textContent = (ok ? `✓ FormSubmit прие писмото за ${Math.round((Date.now() - t0) / 1000)} с – провери пощата (и „Спам“).` : '✕ FormSubmit НЕ прие писмото: ' + info) + ' Съвет: настрой Resend, за да тръгват писмата от сървъра.';
+      return;
+    }
     b.disabled = false;
     if (!d.ok) { m.className = 'state st-bad'; m.textContent = '✕ ' + (d.error || 'Грешка'); return; }
     m.className = 'state ' + (d.sent ? 'st-ok' : 'st-bad');
-    m.textContent = d.sent ? `✓ Пробното писмо тръгна за ${Math.round(d.ms / 1000)} с – провери пощата (и „Спам“).` : '✕ Писмото НЕ тръгна: ' + d.info;
+    m.textContent = d.sent ? `✓ Пробното писмо тръгна от сървъра за ${Math.round(d.ms / 1000)} с – провери пощата (и „Спам“).` : '✕ Писмото НЕ тръгна: ' + d.info;
   });
   const wishesOf = o => Object.keys(o).filter(k => k.startsWith('Пожелание')).map(k => `<b>${esc(k)}:</b> ${esc(o[k])}`).join('\n');
   function renderOrders() {

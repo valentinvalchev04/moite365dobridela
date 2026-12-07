@@ -142,8 +142,11 @@
     let saved = null, okMail = false;
     try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'withdrawal', ...w, _gotcha: $('wHp').value, _mail: mail }) }); saved = await r.json(); } catch { }
     if (saved && saved.id) no = 'О-' + saved.id;
-    if (!(saved && saved.ok)) {   // резервен път: сървърът не отговори – имейлът тръгва направо от браузъра
-      try { const r = await fetch('https://formsubmit.co/ajax/' + TO, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(mail) }); okMail = String((await r.json()).success) === 'true'; } catch { }
+    if (!(saved && saved.ok && saved.serverMail)) {   // сървърът още не праща имейли (или не отговори) – имейлът тръгва от браузъра
+      if (no) { mail._subject = 'Отказ от договора ' + no + ' – ' + w.name; mail['Номер на отказа'] = no; mail._autoresponse = mail._autoresponse.replace('Номер на отказа: —', 'Номер на отказа: ' + no); }
+      const t0 = Date.now();
+      try { const r = await fetch('https://formsubmit.co/ajax/' + TO, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(mail) }); okMail = String((await r.json()).success) === 'true'; } catch { }
+      if (saved && saved.id) fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'mailstatus', kind: 'withdrawals', id: saved.id, ok: okMail, ms: Date.now() - t0 }) }).catch(() => { });
     }
     btn.disabled = false; btn.textContent = 'Потвърждавам отказа';
     if (!(saved && saved.ok) && !okMail) {

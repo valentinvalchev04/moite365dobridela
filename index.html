@@ -1556,13 +1556,16 @@
   // записът в базата (админ панела); сървърът праща и имейла (_mail) – не зависи от браузъра на клиента
   const sheetPost = payload => SHEET_API
     ? fetch(SHEET_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
-        .then(r => r.ok ? r.json().then(j => j.ok !== false, () => true) : false, () => false)
+        .then(r => r.ok ? r.json().then(j => j.ok !== false ? j : false, () => ({ ok: true })) : false, () => false)
     : Promise.resolve(false);
-  // резервен път: ако базата не отговори – имейлът тръгва направо от браузъра
+  // имейл направо от браузъра (FormSubmit) – когато сървърът още не праща имейли или базата не отговори
   const mailDirect = m => Promise.race([
-    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(m) })
+    fetch(FORM_ENDPOINT, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(m) })
       .then(r => r.json()).then(j => String(j.success) === 'true', () => false),
     new Promise(r => setTimeout(() => r(false), 30000))]);
+  // докладва на сървъра дали имейлът е тръгнал – вижда се в админ панела (✉ ✓ / ✕)
+  const reportMail = (kind, id, ok, ms) => SHEET_API && id && fetch(SHEET_API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'mailstatus', kind, id, ok, ms }) }).catch(() => { });
+  const mailFromBrowser = (kind, saved, m) => { const t0 = Date.now(); return mailDirect(m).then(ok => { if (saved && saved.id) reportMail(kind, saved.id, ok, Date.now() - t0); return ok; }); };
 
   // ===== Нов отзив =====
   const addRevModal = document.getElementById('addRevModal'), addRevForm = document.getElementById('addRevForm');
@@ -1598,7 +1601,8 @@
     const email = document.getElementById('arEmail').value.trim();
     const revMail = { _subject: 'Нов отзив за одобрение – ' + name, 'Тип': 'Отзив', 'Име': name, 'Оценка': arRating + ' от 5', 'Отзив': text, 'Имейл': email || '—', 'Снимка': arPhoto ? 'Да (в админ панела)' : 'Не', _template: 'table', _cc: COPY_EMAIL };
     const okSheet = await sheetPost({ type: 'review', name, stars: arRating, text, email, photo: arPhoto, _mail: revMail });
-    const okMail = okSheet ? true : await mailDirect(revMail);
+    let okMail = true;
+    if (!okSheet || !okSheet.serverMail) { const p = mailFromBrowser('reviews', okSheet, revMail); if (!okSheet) okMail = await p; }
     btn.disabled = false; btn.textContent = 'Публикувай отзива';
     if (!okSheet && !okMail) { arErr.innerHTML = 'Отзивът не беше изпратен. Опитай отново или ни пиши на <a href="tel:+359884733615" style="color:inherit">0884 733 615</a>.'; arErr.style.display = 'block'; return; }
     addRevForm.reset(); arPhoto = ''; arRating = 5; paintStars(); document.getElementById('arPicPrev').textContent = '📷';
@@ -1940,8 +1944,11 @@
       if (FORM_ENDPOINT) {
         // поръчката отива и в Google Таблицата (ако е свързана) – там се брои и се пази като резерва
         // записът в базата + имейлът (пращат се от сървъра; клиентът не чака бавния имейл)
-        const okSheet = await sheetPost({ type: 'order', ...summary, _mail: data });
-        if (!okSheet && !(await mailDirect(data))) throw new Error('not sent');   // базата не отговори → имейл направо от браузъра
+        const saved = await sheetPost({ type: 'order', ...summary, _mail: data });
+        if (!saved || !saved.serverMail) {   // сървърът не праща имейли (или базата не отговори) → имейлът тръгва от браузъра, без клиентът да го чака
+          const mailP = mailFromBrowser('orders', saved, data);
+          if (!saved && !(await mailP)) throw new Error('not sent');
+        }
       } else if (ORDER_EMAIL) {
         const body = Object.entries(summary).map(([k, v]) => k + ': ' + v).join('\n');
         location.href = 'mailto:' + ORDER_EMAIL + '?subject=' + encodeURIComponent('Поръчка – Моите 365 добри дела') + '&body=' + encodeURIComponent(body);

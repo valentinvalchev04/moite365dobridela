@@ -65,16 +65,32 @@ function cleanMail(m) {
   out._cc = MAIL_CC; out._captcha = 'false'; if (!out._template) out._template = 'table';
   return out;
 }
-async function sendMail(m) {
-  const t0 = Date.now(), ac = new AbortController(), timer = setTimeout(() => ac.abort(), 45000);
+// FormSubmit е зад Cloudflare и спира заявките от сървъри (403 „Just a moment…“), а понякога и от телефони.
+// Затова от сървъра се праща през Resend (resend.com) – включва се сам, щом във Vercel има RESEND_API_KEY.
+// Докато го няма, имейлът тръгва от браузъра на клиента (FormSubmit) и браузърът докладва дали е успял (mailstatus).
+const RESEND = env.RESEND_API_KEY || '';
+const MAIL_FROM = env.MAIL_FROM || 'Моите 365 добри дела <porachki@moite365dobridela.com>';
+const SERVER_MAIL = !!RESEND;
+const textOf = m => Object.keys(m).filter(k => k[0] !== '_' && k !== 'email').map(k => k + ': ' + m[k]).join('\n');
+async function resend(payload) {
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 20000);
   try {
-    const r = await fetch('https://formsubmit.co/ajax/' + MAIL_TO, { method: 'POST', signal: ac.signal,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: SITE, Referer: SITE + '/' }, body: JSON.stringify(m) });
-    const txt = await r.text(); let j = {}; try { j = JSON.parse(txt); } catch { }
-    const ok = String(j.success) === 'true';
-    return { ok, ms: Date.now() - t0, info: ok ? '' : str(j.message || ('HTTP ' + r.status + ' ' + txt.replace(/\s+/g, ' ').slice(0, 140)), 220) };
-  } catch (e) { return { ok: false, ms: Date.now() - t0, info: e.name === 'AbortError' ? 'няма отговор от FormSubmit (45 с)' : str(e.message, 200) }; }
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: ac.signal, headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, info: r.ok ? '' : str(j.message || ('HTTP ' + r.status), 200) };
+  } catch (e) { return { ok: false, info: e.name === 'AbortError' ? 'няма отговор от Resend' : str(e.message, 200) }; }
   finally { clearTimeout(timer); }
+}
+async function sendMail(m) {
+  const t0 = Date.now();
+  if (!SERVER_MAIL) return { ok: false, ms: 0, info: 'имейлите от сървъра още не са настроени (липсва RESEND_API_KEY във Vercel)' };
+  const main = await resend({ from: MAIL_FROM, to: [MAIL_TO], cc: [MAIL_CC], reply_to: /@/.test(m._replyto || '') ? m._replyto : undefined, subject: m._subject || 'Съобщение от сайта', text: textOf(m) });
+  let auto = { ok: true };
+  if (main.ok && m._autoresponse && /@/.test(m.email || '')) {
+    const subj = /^Отказ/.test(m._subject || '') ? 'Получихме отказа ти – Моите 365 добри дела' : 'Получихме поръчката ти – Моите 365 добри дела';
+    auto = await resend({ from: MAIL_FROM, to: [m.email], reply_to: MAIL_TO, subject: subj, text: m._autoresponse });
+  }
+  return { ok: main.ok, ms: Date.now() - t0, info: main.ok ? (auto.ok ? '' : 'писмото до клиента не тръгна: ' + auto.info) : main.info };
 }
 // Vercel: работата продължава и след като отговорът е върнат на клиента (той не чака бавния имейл)
 const later = p => { try { const c = globalThis[Symbol.for('@vercel/request-context')]?.get?.(); if (c && c.waitUntil) { c.waitUntil(p); return true; } } catch { } return false; };
@@ -83,7 +99,7 @@ async function mailAndMark(key, id, m) {
   try { const rec = await hget(key, id); if (rec) { rec.mail = r.ok ? 'ok' : 'грешка: ' + r.info; rec.mailMs = r.ms; await hset(key, id, rec); } } catch { }
   return r;
 }
-async function queueMail(key, id, m) { if (!m) return; const p = mailAndMark(key, id, m); if (!later(p)) await p; }
+async function queueMail(key, id, m) { if (!m || !SERVER_MAIL) return; const p = mailAndMark(key, id, m); if (!later(p)) await p; }
 
 function send(res, code, obj, cache) {
   res.statusCode = code;
@@ -137,10 +153,10 @@ async function post(req, res) {
     o.date = new Date().toISOString();
     o.status = 'Нова'; o.tracking = ''; o.note = '';
     o.sum = sumOf(o);
-    o.mail = d._mail ? 'изпраща се' : 'няма';
+    o.mail = 'изпраща се';
     await hset('orders', o.id, o);
     await queueMail('orders', o.id, cleanMail(d._mail));
-    return send(res, 200, { ok: true, id: o.id });
+    return send(res, 200, { ok: true, id: o.id, serverMail: SERVER_MAIL });
   }
 
   if (d.type === 'review') {
@@ -151,9 +167,22 @@ async function post(req, res) {
       photo: photo.startsWith('data:image/') ? photo : '', approved: false
     };
     if (!r.name || r.text.length < 5) return send(res, 400, { ok: false });
-    r.mail = d._mail ? 'изпраща се' : 'няма';
+    r.mail = 'изпраща се';
     await hset('reviews', r.id, r);
     await queueMail('reviews', r.id, cleanMail(d._mail));
+    return send(res, 200, { ok: true, id: r.id, serverMail: SERVER_MAIL });
+  }
+
+  // браузърът на клиента докладва дали е успял да прати имейла (докато имейлите не се пращат от сървъра)
+  if (d.type === 'mailstatus') {
+    const key = { orders: 'orders', reviews: 'reviews', withdrawals: 'withdrawals' }[d.kind];
+    if (!key) return send(res, 400, { ok: false });
+    const rec = await hget(key, d.id);
+    if (rec && rec.mail === 'изпраща се') {   // само първият доклад се приема
+      rec.mail = d.ok ? 'ok' : 'грешка: ' + (str(d.info, 160) || 'браузърът на клиента не успя да прати имейла (FormSubmit)');
+      rec.mailMs = Number(d.ms) || 0; rec.mailBy = 'браузър';
+      await hset(key, rec.id, rec);
+    }
     return send(res, 200, { ok: true });
   }
 
@@ -168,10 +197,10 @@ async function post(req, res) {
     if (!w.name || !w.email || !w.order) return send(res, 400, { ok: false, error: 'Липсват данни.' });
     const wm = cleanMail(d._mail);
     if (wm) { wm._subject = 'Отказ от договора О-' + w.id + ' – ' + w.name; wm['Номер на отказа'] = 'О-' + w.id; wm['Подаден на'] = new Date(w.date).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' }); if (wm._autoresponse) wm._autoresponse = wm._autoresponse.replace('Номер на отказа: —', 'Номер на отказа: О-' + w.id); }
-    w.mail = wm ? 'изпраща се' : 'няма';
+    w.mail = 'изпраща се';
     await hset('withdrawals', w.id, w);
     await queueMail('withdrawals', w.id, wm);
-    return send(res, 200, { ok: true, id: w.id, date: w.date });
+    return send(res, 200, { ok: true, id: w.id, date: w.date, serverMail: SERVER_MAIL });
   }
 
   if (d.type === 'login') {
@@ -247,7 +276,7 @@ async function post(req, res) {
     }
     case 'mailtest': {   // проверка от админ панела: праща едно пробно писмо и казва дали е тръгнало и за колко време
       const r = await sendMail(cleanMail({ _subject: 'Проверка на имейлите от админ панела (' + by + ')', 'Съобщение': 'Това е пробно писмо от бутона „Провери имейлите“ в админ панела. Ако го виждаш – писмата за поръчки работят.', _template: 'table' }));
-      return send(res, 200, { ok: true, sent: r.ok, ms: r.ms, info: r.info });
+      return send(res, 200, { ok: true, sent: r.ok, ms: r.ms, info: r.info, serverMail: SERVER_MAIL });
     }
     case 'password': {
       if ((await userHash(user)) !== sha('365dd:' + user + ':' + str(d.old, 200))) return send(res, 200, { ok: false, error: 'Старата парола не е вярна.' });
