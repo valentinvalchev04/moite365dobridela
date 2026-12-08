@@ -396,7 +396,7 @@
     const tot = live.reduce((a, o) => ({ b: a.b + (+o['Брой'] || 0), s: a.s + (+o.sum || 0) }), { b: 0, s: 0 });
     // днес и последните 7 дни
     let w7 = 0; for (let i = 0; i < 7; i++) w7 += (byDay[shiftDay(today, -i)] || {}).b || 0;
-    const delta = (a, b) => { if (!b) return a ? '<small class="up">няма данни за миналия месец</small>' : '<small>&nbsp;</small>'; const p = Math.round((a - b) / b * 100); return `<small class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲ +' : '▼ '}${p}% спрямо ${MON[+prevM.slice(5) - 1]}</small>`; };
+    const delta = (a, b) => { if (!b) return a ? '<small class="up">първи месец с продажби</small>' : '<small>&nbsp;</small>'; const p = Math.round((a - b) / b * 100); return `<small class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲ +' : '▼ '}${p}% спрямо ${MON[+prevM.slice(5) - 1]}</small>`; };
     const k = (label, val, sub, cls) => `<div class="kpi ${cls || ''}"><span>${label}</span><b>${val}</b>${sub || '<small>&nbsp;</small>'}</div>`;
     $('skpis').innerHTML = k('Книги – ' + MON_FULL[+curM.slice(5) - 1].toLowerCase(), cur.b, delta(cur.b, prev.b), 'warn')
       + k('Поръчки – ' + MON_FULL[+curM.slice(5) - 1].toLowerCase(), cur.o, delta(cur.o, prev.o))
