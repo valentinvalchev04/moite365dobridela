@@ -240,6 +240,10 @@ async function post(req, res) {
       if (d.status !== undefined && STATUSES.includes(d.status)) o.status = d.status;
       if (d.tracking !== undefined) o.tracking = str(d.tracking, 80);
       if (d.note !== undefined) o.note = str(d.note, 2000);
+      if (d.sum !== undefined) {   // поправка на сумата (напр. при грешно изчислена от формата)
+        const n = Math.round(Number(String(d.sum).replace(',', '.')) * 100) / 100;
+        if (n >= 0 && n < 100000) { o.sum = n; o['Обща сума'] = n.toFixed(2).replace('.', ',') + ' € + доставка (поправено)'; }
+      }
       o.changed = new Date().toISOString(); o.changedBy = by;
       await hset('orders', o.id, o);
       return send(res, 200, { ok: true, order: o });
