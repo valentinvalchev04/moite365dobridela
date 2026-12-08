@@ -80,6 +80,21 @@
   .kpi span{display:block;font:700 .66rem Montserrat,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
   .kpi b{display:block;font:800 1.5rem Montserrat,sans-serif;color:var(--ink);margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .kpi.warn b{color:var(--s0)} .kpi.good b{color:var(--s3)}
+  .kpi small{display:block;font:600 .72rem Montserrat,sans-serif;color:var(--muted);margin-top:4px} .kpi small.up{color:var(--s3)} .kpi small.down{color:var(--s4)}
+  .chart-card{background:#fff;border-radius:16px;padding:16px 18px 12px;box-shadow:0 4px 16px rgba(0,0,0,.05);margin-bottom:18px;min-width:0}
+  .ch-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .ch-h b{display:block;font:800 1rem Montserrat,sans-serif;color:var(--ink)} .ch-h small{display:block;font-size:.82rem;color:var(--muted);margin-top:2px}
+  .seg{display:flex;gap:4px;background:var(--paper);border-radius:99px;padding:3px}
+  .seg button{font:700 .74rem Montserrat,sans-serif;border:0;background:none;border-radius:99px;padding:7px 12px;cursor:pointer;color:var(--muted);min-height:34px}
+  .seg button.on{background:var(--ink);color:#fff}
+  .chart svg{width:100%;height:auto;display:block;font-family:Montserrat,sans-serif}
+  .chart .bar{fill:var(--gold);transition:fill .15s} .chart .bar:hover,.chart .bar.cur{fill:var(--gold-dark)}
+  .chart .dot{fill:#fff;stroke:var(--gold-dark);stroke-width:2.5} .chart .dot:hover{fill:var(--gold-dark)}
+  .st-table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+  .st-table th{font:700 .64rem Montserrat,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:right;padding:8px 10px;border-bottom:2px solid var(--line)}
+  .st-table td{text-align:right;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .st-table th:first-child,.st-table td:first-child{text-align:left} .st-table tr.cur td{background:#fbf7ec;font-weight:700}
+  .st-table tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--line)}
   .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
   .toolbar input{flex:1 1 220px;min-width:0;border:1.5px solid var(--line);border-radius:999px;padding:10px 16px;outline:none;background:#fff}
   .toolbar input:focus{border-color:var(--gold)}
@@ -191,6 +206,25 @@
         <div class="chips" id="chips"></div>
         <div class="olist" id="olist"></div>
       </section>
+      <!-- Статистика -->
+      <section id="statsView" hidden>
+        <h2 class="sec-title">Статистика на продажбите</h2>
+        <div class="kpis" id="skpis"></div>
+        <div class="chart-card">
+          <div class="ch-h"><div><b>Продадени книги по месеци</b><small>Височината на стълба = броя книги. Отдолу – броя поръчки.</small></div></div>
+          <div class="chart" id="chMonths"></div>
+        </div>
+        <div class="chart-card">
+          <div class="ch-h"><div><b>Продадени книги по дни</b><small id="chDaysSub"></small></div>
+            <div class="seg" id="dayRange"><button type="button" data-d="14">14 дни</button><button type="button" data-d="30" class="on">30 дни</button><button type="button" data-d="90">90 дни</button></div></div>
+          <div class="chart" id="chDays"></div>
+        </div>
+        <div class="chart-card">
+          <div class="ch-h"><div><b>По месеци</b></div></div>
+          <div style="overflow-x:auto"><table class="st-table" id="stTable"></table></div>
+        </div>
+        <div class="help">Броят се всички поръчки от сайта <b>без отказаните</b>. „Прибрани пари“ са поръчките със статус „Платена“. Сумите са само за книгите, без доставката. Обновява се само, всяка минута.</div>
+      </section>
       <!-- Отзиви -->
       <section id="reviewsView" hidden>
         <h2 class="sec-title">Отзиви от читатели</h2>
@@ -290,6 +324,7 @@
     const item = (id, label, extra) => `<button type="button" data-s="${esc(id)}" class="${id === current ? 'on' : ''}">${label} ${extra || ''}</button>`;
     $('side').innerHTML =
       item('@orders', '📦 Поръчки', nNew ? `<span class="badge">${nNew} нови</span>` : '') +
+      item('@stats', '📊 Статистика') +
       item('@reviews', '⭐ Отзиви', nRev ? `<span class="badge">${nRev}</span>` : '') +
       item('@wd', '↩ Откази', wds.some(w => !w.done) ? `<span class="badge">${wds.filter(w => !w.done).length}</span>` : '') +
       '<div class="grp">Текстове и снимки</div>' +
@@ -298,12 +333,90 @@
   }
   function show(id) {
     current = id;
-    $('ordersView').hidden = id !== '@orders'; $('reviewsView').hidden = id !== '@reviews'; $('passView').hidden = id !== '@pass'; $('wdView').hidden = id !== '@wd';
+    $('ordersView').hidden = id !== '@orders'; $('reviewsView').hidden = id !== '@reviews'; $('passView').hidden = id !== '@pass'; $('wdView').hidden = id !== '@wd'; $('statsView').hidden = id !== '@stats';
+    if (id === '@stats') renderStats();
     $('contentView').hidden = id.startsWith('@'); $('savebar').hidden = id.startsWith('@') && !changes();
     if (!id.startsWith('@')) renderFields();
     renderSide(); scrollTo(0, 0);
   }
   $('side').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.s); });
+
+  // ===== Статистика (по месеци и по дни) – смята се от поръчките, без отказаните =====
+  const dayKey = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Sofia' });   // „2026-12-08“ по българско време
+  const MON = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
+  const MON_FULL = ['Януари', 'Февруари', 'Март', 'Април', 'Май', 'Юни', 'Юли', 'Август', 'Септември', 'Октомври', 'Ноември', 'Декември'];
+  const monName = (m, full) => (full ? MON_FULL : MON)[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
+  const shiftDay = (k, n) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const niceTop = max => { const step = max <= 5 ? 1 : max <= 10 ? 2 : max <= 25 ? 5 : max <= 50 ? 10 : Math.ceil(max / 50) * 10; return { step, top: Math.max(step * 2, Math.ceil(max / step) * step) }; };
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  let sDays = 30;
+  function grid(W, H, pl, pr, pt, pb, top, step) {
+    let g = '';
+    for (let v = 0; v <= top; v += step) { const y = H - pb - v / top * (H - pt - pb);
+      g += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="${v ? '#eee8dc' : '#cfc6b4'}" stroke-width="1"/><text x="${pl - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#8a8e95">${v}</text>`; }
+    return g;
+  }
+  function barChart(items) {   // items: [{label, sub, v, tip, cur}]
+    const W = 720, H = 270, pl = 36, pr = 8, pt = 26, pb = 46, max = Math.max(...items.map(i => i.v), 1), { step, top } = niceTop(max);
+    const iw = (W - pl - pr) / items.length, bw = Math.min(64, iw * .62);
+    let s = grid(W, H, pl, pr, pt, pb, top, step);
+    items.forEach((it, i) => {
+      const x = pl + i * iw + (iw - bw) / 2, h = it.v / top * (H - pt - pb), y = H - pb - h, cx = x + bw / 2;
+      if (it.v) s += `<rect class="bar${it.cur ? ' cur' : ''}" x="${x}" y="${y}" width="${bw}" height="${h}" rx="6"><title>${esc(it.tip)}</title></rect><text x="${cx}" y="${y - 7}" text-anchor="middle" font-size="13" font-weight="800" fill="#17181b">${it.v}</text>`;
+      s += `<text x="${cx}" y="${H - pb + 18}" text-anchor="middle" font-size="12" font-weight="700" fill="#2a2c30">${esc(it.label)}</text><text x="${cx}" y="${H - pb + 34}" text-anchor="middle" font-size="10.5" fill="#8a8e95">${esc(it.sub)}</text>`;
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Книги по месеци">${s}</svg>`;
+  }
+  function lineChart(items) {   // items: [{label, v, tip, show}]
+    const W = 720, H = 250, pl = 36, pr = 14, pt = 26, pb = 34, n = items.length, max = Math.max(...items.map(i => i.v), 1), { step, top } = niceTop(max);
+    const X = i => pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), Y = v => H - pb - v / top * (H - pt - pb);
+    const pts = items.map((it, i) => X(i).toFixed(1) + ',' + Y(it.v).toFixed(1));
+    let s = grid(W, H, pl, pr, pt, pb, top, step);
+    s += `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b731" stop-opacity=".45"/><stop offset="1" stop-color="#e8b731" stop-opacity=".03"/></linearGradient></defs>`;
+    s += `<path d="M${X(0)},${H - pb} L${pts.join(' L')} L${X(n - 1)},${H - pb} Z" fill="url(#ga)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#a87d12" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    items.forEach((it, i) => {
+      if (it.v) s += `<circle class="dot" cx="${X(i)}" cy="${Y(it.v)}" r="${n > 45 ? 3.5 : 5}"><title>${esc(it.tip)}</title></circle>` + (n <= 45 ? `<text x="${X(i)}" y="${Y(it.v) - 10}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#17181b">${it.v}</text>` : '');
+      if (it.show) s += `<text x="${X(i)}" y="${H - pb + 18}" text-anchor="middle" font-size="11" fill="#6b6f76">${esc(it.label)}</text>`;
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Книги по дни">${s}</svg>`;
+  }
+  function renderStats() {
+    const live = orders.filter(o => o.status !== 'Отказана' && !o.test);
+    const byDay = {}, byMonth = {};
+    live.forEach(o => {
+      const d = dayKey(o.date), m = d.slice(0, 7), b = +o['Брой'] || 0, s = +o.sum || 0;
+      const D = byDay[d] = byDay[d] || { b: 0, o: 0 }; D.b += b; D.o++;
+      const M = byMonth[m] = byMonth[m] || { b: 0, o: 0, s: 0, p: 0 }; M.b += b; M.o++; M.s += s; if (o.status === 'Платена') M.p += s;
+    });
+    const today = dayKey(Date.now()), curM = today.slice(0, 7);
+    // месеците – от първата поръчка до сега (поне последните 6)
+    let first = Object.keys(byMonth).sort()[0] || curM; const six = shiftDay(curM + '-15', -150).slice(0, 7); if (six < first) first = six;
+    const months = []; for (let m = first; m <= curM; m = shiftDay(m + '-15', 31).slice(0, 7)) months.push(m);
+    const E = { b: 0, o: 0, s: 0, p: 0 }, cur = byMonth[curM] || E, prevM = months[months.length - 2], prev = byMonth[prevM] || E;
+    const tot = live.reduce((a, o) => ({ b: a.b + (+o['Брой'] || 0), s: a.s + (+o.sum || 0) }), { b: 0, s: 0 });
+    // днес и последните 7 дни
+    let w7 = 0; for (let i = 0; i < 7; i++) w7 += (byDay[shiftDay(today, -i)] || {}).b || 0;
+    const delta = (a, b) => { if (!b) return a ? '<small class="up">няма данни за миналия месец</small>' : '<small>&nbsp;</small>'; const p = Math.round((a - b) / b * 100); return `<small class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '▲ +' : '▼ '}${p}% спрямо ${MON[+prevM.slice(5) - 1]}</small>`; };
+    const k = (label, val, sub, cls) => `<div class="kpi ${cls || ''}"><span>${label}</span><b>${val}</b>${sub || '<small>&nbsp;</small>'}</div>`;
+    $('skpis').innerHTML = k('Книги – ' + MON_FULL[+curM.slice(5) - 1].toLowerCase(), cur.b, delta(cur.b, prev.b), 'warn')
+      + k('Поръчки – ' + MON_FULL[+curM.slice(5) - 1].toLowerCase(), cur.o, delta(cur.o, prev.o))
+      + k('Последните 7 дни', plural(w7, 'книга', 'книги'), `<small>днес: ${(byDay[today] || {}).b || 0}</small>`)
+      + k('Книги общо', tot.b, `<small>в ${plural(live.length, 'поръчка', 'поръчки')}</small>`)
+      + k('Оборот общо', eur(tot.s), `<small>средно ${live.length ? (tot.b / live.length).toFixed(1).replace('.', ',') : 0} кн. на поръчка</small>`, 'good');
+    $('chMonths').innerHTML = barChart(months.map(m => { const M = byMonth[m] || E;
+      return { label: MON[+m.slice(5) - 1], sub: M.o ? plural(M.o, 'поръчка', 'поръчки') : m.slice(0, 4), v: M.b, cur: m === curM, tip: `${monName(m, 1)}: ${plural(M.b, 'книга', 'книги')}, ${plural(M.o, 'поръчка', 'поръчки')}, ${eur(M.s)}` }; }));
+    const days = []; for (let i = sDays - 1; i >= 0; i--) days.push(shiftDay(today, -i));
+    const every = sDays <= 14 ? 1 : sDays <= 30 ? 3 : 10;
+    $('chDays').innerHTML = lineChart(days.map((d, i) => { const D = byDay[d] || { b: 0, o: 0 };
+      return { label: +d.slice(8) + '.' + d.slice(5, 7), v: D.b, show: (sDays - 1 - i) % every === 0, tip: `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}: ${plural(D.b, 'книга', 'книги')} (${plural(D.o, 'поръчка', 'поръчки')})` }; }));
+    const inRange = days.reduce((a, d) => a + ((byDay[d] || {}).b || 0), 0);
+    $('chDaysSub').textContent = `За последните ${sDays} дни: ${plural(inRange, 'книга', 'книги')}. Посочи точка за подробности.`;
+    const rows = months.filter(m => byMonth[m]).reverse();
+    $('stTable').innerHTML = '<thead><tr><th>Месец</th><th>Поръчки</th><th>Книги</th><th>Оборот</th><th>Прибрани пари</th></tr></thead><tbody>'
+      + (rows.length ? rows.map(m => { const M = byMonth[m]; return `<tr class="${m === curM ? 'cur' : ''}"><td>${monName(m, 1)}</td><td>${M.o}</td><td>${M.b}</td><td>${eur(M.s)}</td><td>${eur(M.p)}</td></tr>`; }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Още няма поръчки</td></tr>')
+      + `</tbody><tfoot><tr><td>Общо</td><td>${live.length}</td><td>${tot.b}</td><td>${eur(tot.s)}</td><td>${eur(Object.values(byMonth).reduce((a, M) => a + M.p, 0))}</td></tr></tfoot>`;
+  }
+  $('dayRange').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sDays = +b.dataset.d; $('dayRange').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderStats(); });
 
   // ===== Поръчки =====
   const sIdx = s => Math.max(0, STATUSES.indexOf(s));
@@ -315,6 +428,7 @@
     if (d.statuses) STATUSES = d.statuses;
     orders = d.orders || [];
     renderSide();
+    if (current === '@stats') renderStats();
     // при тихо обновяване не пипаме картите, докато някой пише в тях
     if (!quiet || (before !== orders.map(o => o.id).join() && !document.activeElement.closest('.oc'))) renderOrders();
     else renderKpis();
