@@ -105,7 +105,15 @@
   .oc-f{display:grid;grid-template-columns:1fr 2fr;gap:10px}
   .oc-f input,.oc-f textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;background:#fdfcf9;min-height:42px;resize:vertical}
   .oc-f input:focus,.oc-f textarea:focus{border-color:var(--gold);background:#fff}
-  .oc-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:600 .78rem Montserrat,sans-serif;color:var(--muted)}
+  .oc.alert{border:2px solid #c0392b;border-left:6px solid #c0392b;box-shadow:0 0 0 4px rgba(192,57,43,.12),0 4px 16px rgba(0,0,0,.05)}
+.oc.alert .oc-h{background:#fdecea}
+.oc-alert{background:#fdecea;border:1.5px solid #e6a59d;border-radius:12px;padding:12px 14px;color:#7a1f14;font-size:.93rem}
+.oc-alert b.t{display:block;font:800 .8rem Montserrat,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#c0392b;margin-bottom:6px}
+.oc-alert ul{margin:0 0 10px;padding-left:18px;display:grid;gap:6px}
+.oc-alert .chk{font:800 .78rem Montserrat,sans-serif;background:#c0392b;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer;min-height:38px}
+.oc-ok{font:600 .78rem Montserrat,sans-serif;color:var(--muted)} .oc-ok button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit}
+.chip.red{border-color:#c0392b;color:#c0392b} .chip.red.on{background:#c0392b;color:#fff}
+.oc-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:600 .78rem Montserrat,sans-serif;color:var(--muted)}
   .oc-foot .st-ok{color:var(--ok)} .oc-foot .st-bad{color:var(--bad)}
   .oc-foot .del{margin-left:auto;background:none;border:0;color:var(--bad);font:700 .78rem Montserrat,sans-serif;cursor:pointer;padding:8px 4px;min-height:36px}
   .oc-foot .del.sure{background:var(--bad);color:#fff;border-radius:99px;padding:8px 14px}
@@ -318,7 +326,8 @@
     const k = (label, val, cls) => `<div class="kpi ${cls || ''}"><span>${label}</span><b>${val}</b></div>`;
     $('kpis').innerHTML = k('Поръчки', live.length) + k('Чакат обработка', orders.filter(o => o.status === 'Нова').length, 'warn') + k('Книги', books)
       + k('Оборот', eur(live.reduce((s, o) => s + (+o.sum || 0), 0))) + k('Прибрани пари', eur(orders.filter(o => o.status === 'Платена').reduce((s, o) => s + (+o.sum || 0), 0)), 'good');
-    $('chips').innerHTML = ['Всички', ...STATUSES].map(s => `<button type="button" class="chip ${s === oFilter ? 'on' : ''}" data-f="${s}">${s}<i>${s === 'Всички' ? orders.length : orders.filter(o => o.status === s).length}</i></button>`).join('');
+    const nAlert = orders.filter(needsCheck).length;
+    $('chips').innerHTML = (nAlert || oFilter === ALERT ? `<button type="button" class="chip red ${oFilter === ALERT ? 'on' : ''}" data-f="${ALERT}">${ALERT}<i>${nAlert}</i></button>` : '') + ['Всички', ...STATUSES].map(s => `<button type="button" class="chip ${s === oFilter ? 'on' : ''}" data-f="${s}">${s}<i>${s === 'Всички' ? orders.length : orders.filter(o => o.status === s).length}</i></button>`).join('');
   }
   // дали имейлът за поръчката е тръгнал (пише се от сървъра)
   const mailBadge = o => {
@@ -347,20 +356,28 @@
     m.className = 'state ' + (d.sent ? 'st-ok' : 'st-bad');
     m.textContent = d.sent ? `✓ Пробното писмо тръгна от сървъра за ${Math.round(d.ms / 1000)} с – провери пощата (и „Спам“).` : '✕ Писмото НЕ тръгна: ' + d.info;
   });
+  // поръчки с несъответствия (като №13) – сървърът казва какво не е наред (o.issues); червени са, докато някой не натисне „✓ Проверих“
+  const ALERT = '⚠ За проверка';
+  const needsCheck = o => (o.issues || []).length && !o.checked && o.status !== 'Отказана';
+  const alertBox = o => !(o.issues || []).length ? '' : o.checked
+    ? `<div class="oc-ok">✓ Проверено (имаше несъответствие: ${esc(o.issues.join(' '))}) <button type="button" data-chk="0">върни в червено</button></div>`
+    : `<div class="oc-alert"><b class="t">⚠ Внимание – провери тази поръчка, преди да я изпратиш</b><ul>${o.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+        <button type="button" class="chk" data-chk="1">✓ Проверих – обадих се на клиента</button></div>`;
   const wishesOf = o => Object.keys(o).filter(k => k.startsWith('Пожелание')).map(k => `<b>${esc(k)}:</b> ${esc(o[k])}`).join('\n');
   function renderOrders() {
     renderKpis();
     const q = $('oq').value.trim().toLowerCase();
-    const list = orders.filter(o => (oFilter === 'Всички' || o.status === oFilter) &&
+    const list = orders.filter(o => (oFilter === 'Всички' || o.status === oFilter || (oFilter === ALERT && needsCheck(o))) &&
       (!q || [o.id, o['Име'], o['Фамилия'], o['Телефон'], o['Имейл'], o['Град'], o['Офис'], o.tracking].join(' ').toLowerCase().includes(q)));
     if (!orders.length) { $('olist').innerHTML = '<div class="empty"><b>Още няма поръчки</b>Щом някой поръча от сайта, поръчката ще се появи тук и ще дойде имейл.</div>'; return; }
     if (!list.length) { $('olist').innerHTML = '<div class="empty"><b>Няма намерени поръчки</b>Смени търсенето или филтъра.</div>'; return; }
     $('olist').innerHTML = list.map(o => {
       const w = wishesOf(o), tel = String(o['Телефон'] || '').replace(/[^\d+]/g, '');
-      return `<article class="oc s${sIdx(o.status)}" data-id="${o.id}">
+      return `<article class="oc s${sIdx(o.status)}${needsCheck(o) ? ' alert' : ''}" data-id="${o.id}">
         <div class="oc-h"><span class="no">№ ${o.id}</span><span class="date">${when(o.date)}</span>${mailBadge(o)}
           <select data-f="status" aria-label="Статус">${STATUSES.map(s => `<option${s === o.status ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="oc-b">
+          ${alertBox(o)}
           <div class="oc-name">${esc(o['Име'])} ${esc(o['Фамилия'])}</div>
           <div class="oc-grid">
             <div><span>Телефон</span><a href="tel:${esc(tel)}">${esc(o['Телефон'])}</a></div>
@@ -389,10 +406,12 @@
   }
   $('olist').addEventListener('change', e => {
     const card = e.target.closest('.oc'), f = e.target.dataset.f; if (!card || !f) return;
-    if (f === 'status') card.className = 'oc s' + sIdx(e.target.value);
+    if (f === 'status') card.className = 'oc s' + sIdx(e.target.value) + (card.classList.contains('alert') ? ' alert' : '');
     saveOrder(card, { [f]: e.target.value });
   });
   $('olist').addEventListener('click', async e => {
+    const chk = e.target.closest('[data-chk]');
+    if (chk) { const card = chk.closest('.oc'); await saveOrder(card, { checked: chk.dataset.chk === '1' }); renderOrders(); return; }
     const del = e.target.closest('.del'); if (!del) return;
     if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = 'Сигурен ли си? Натисни пак'; setTimeout(() => { del.classList.remove('sure'); del.textContent = 'Изтрий'; }, 4000); return; }
     const card = del.closest('.oc'), d = await post({ type: 'orderDelete', id: +card.dataset.id });

@@ -52,6 +52,18 @@ async function checkToken(token) {
 }
 const userHash = async u => (await redis('GET', 'pass:' + u)) || USERS[u].hash;
 const sumOf = o => Number(String(o['Обща сума'] || '').replace(/[^\d,.]/g, ' ').trim().split(' ')[0].replace(',', '.')) || 0;
+// Поръчки „като №13“ – данните от формата не си съвпадат. Показват се в червено в админ панела
+// и в имейла до Арман, с бележка какво да провери. Махат се с „✓ Проверих“ (o.checked).
+const PRICE = 14.8;
+function orderIssues(o) {
+  const out = [], n = Number(o['Брой']) || 0;
+  const unit = Number(String(o['Цена за брой'] || '').replace(/[^\d,.]/g, '').replace(',', '.')) || PRICE;
+  const wishes = Object.keys(o).filter(k => k.startsWith('Пожелание') && String(o[k]).trim());
+  if (/поправено/.test(o['Обща сума'] || '')) out.push('Сумата е поправена на ръка (формата я беше изчислила грешно). При потвърждението кажи на клиента точната сума: ' + String(o['Обща сума']).split(' + ')[0] + ' + доставка.');
+  else if (n && Math.abs(sumOf(o) - n * unit) > 0.01) out.push('Сумата не отговаря на броя книги: ' + n + ' бр. × ' + unit.toFixed(2).replace('.', ',') + ' € = ' + (n * unit).toFixed(2).replace('.', ',') + ' €, а във формата пише ' + (o['Обща сума'] || '—') + '. Уточни с клиента колко книги иска и каква е сумата.');
+  if (/пожелание/i.test(o['Автограф'] || '') && !wishes.length) out.push('Избрано е „С лично пожелание“, но текстът на пожеланието липсва' + (o['Бележка'] ? ' – вероятно е написан в „Бележка от клиента“' : '') + '. Обади се и уточни какво да пише' + (n > 1 ? ' във всяка от ' + n + '-те книги' : '') + ' и на чие име.');
+  return out;
+}
 
 // ---------- имейли: пращат се от сървъра (не зависят от браузъра/блокерите на клиента) ----------
 const MAIL_TO = 'armanonnik@gmail.com', MAIL_CC = 'vv134350@gmail.com', SITE = 'https://moite365dobridela.com';
@@ -155,7 +167,11 @@ async function post(req, res) {
     o.sum = sumOf(o);
     o.mail = 'изпраща се';
     await hset('orders', o.id, o);
-    await queueMail('orders', o.id, cleanMail(d._mail));
+    const m = cleanMail(d._mail), iss = orderIssues(o);
+    if (m && iss.length) {   // поръчка с несъответствия – Арман да я види веднага
+      m._subject = '⚠ ПРОВЕРИ ПРЕДИ ИЗПРАЩАНЕ – ' + (m._subject || 'Нова поръчка');
+      const top = { '⚠ ВНИМАНИЕ': iss.join('\n\n') }; Object.keys(m).forEach(k => { top[k] = m[k]; }); await queueMail('orders', o.id, top);
+    } else await queueMail('orders', o.id, m);
     return send(res, 200, { ok: true, id: o.id, serverMail: SERVER_MAIL });
   }
 
@@ -232,7 +248,7 @@ async function post(req, res) {
       return send(res, 200, { ok: true, url: '/api/data?img=' + id });
     }
     case 'orders': {
-      const orders = (await hashAll('orders')).map(([, o]) => o).sort((a, b) => b.id - a.id);
+      const orders = (await hashAll('orders')).map(([, o]) => ({ ...o, issues: orderIssues(o) })).sort((a, b) => b.id - a.id);
       return send(res, 200, { ok: true, orders, statuses: STATUSES });
     }
     case 'orderUpdate': {
@@ -240,13 +256,14 @@ async function post(req, res) {
       if (d.status !== undefined && STATUSES.includes(d.status)) o.status = d.status;
       if (d.tracking !== undefined) o.tracking = str(d.tracking, 80);
       if (d.note !== undefined) o.note = str(d.note, 2000);
+      if (d.checked !== undefined) o.checked = !!d.checked;   // „✓ Проверих“ – маха червеното
       if (d.sum !== undefined) {   // поправка на сумата (напр. при грешно изчислена от формата)
         const n = Math.round(Number(String(d.sum).replace(',', '.')) * 100) / 100;
         if (n >= 0 && n < 100000) { o.sum = n; o['Обща сума'] = n.toFixed(2).replace('.', ',') + ' € + доставка (поправено)'; }
       }
       o.changed = new Date().toISOString(); o.changedBy = by;
       await hset('orders', o.id, o);
-      return send(res, 200, { ok: true, order: o });
+      return send(res, 200, { ok: true, order: { ...o, issues: orderIssues(o) } });
     }
     case 'orderDelete': {
       await redis('HDEL', 'orders', String(d.id));
@@ -280,7 +297,7 @@ async function post(req, res) {
     }
     case 'orderMail': {   // изпраща наново писмото за поръчка (до Арман + копие) – от записаните данни
       const o = await hget('orders', d.id); if (!o) return send(res, 200, { ok: false, error: 'Няма такава поръчка.' });
-      const skip = new Set(['id', 'date', 'status', 'tracking', 'note', 'sum', 'mail', 'mailMs', 'mailBy', 'changed', 'changedBy', 'test']);
+      const skip = new Set(['id', 'date', 'status', 'tracking', 'note', 'sum', 'mail', 'mailMs', 'mailBy', 'changed', 'changedBy', 'test', 'checked', 'issues']);
       const m = { _subject: 'Нова поръчка – ' + (o['Име'] || '') + ' ' + (o['Фамилия'] || '') + ' (' + (o['Брой'] || 1) + ' бр.) – изпратено повторно', _replyto: o['Имейл'] || '',
         'Номер на поръчката': '№ ' + o.id, 'Дата на поръчката': new Date(o.date).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' }) };
       Object.keys(o).forEach(k => { if (!skip.has(k)) m[k] = String(o[k]); });
